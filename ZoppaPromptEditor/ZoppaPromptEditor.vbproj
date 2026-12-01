@@ -3,6 +3,10 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>zpe</AssemblyName>
+    <Version>1.0.0.000</Version>
+    <FileVersion>$(Version)</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RootNamespace>ZoppaPromptEditor</RootNamespace>
     <NeutralLanguage>en</NeutralLanguage>
     <OptionStrict>On</OptionStrict>

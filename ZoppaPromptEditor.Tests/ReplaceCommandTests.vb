@@ -10,9 +10,9 @@ Public Class ReplaceCommandTests
         Dim keyboard As New EditorInput(buffer)
 
         keyboard.Handle(Key(ConsoleKey.H, control:=True), 5)
-        Assert.Equal("replace", keyboard.CommandText)
+        Assert.Equal("replace ", keyboard.CommandText)
         Assert.Equal("古い メモ 古い メモ", buffer.GetDisplayText(0))
-        For Each character In " ""古い メモ"" ""新しい📝"""
+        For Each character In """古い メモ"" ""新しい📝"""
             keyboard.Handle(Key(ConsoleKey.A, character), 5)
         Next
         keyboard.Handle(Key(ConsoleKey.Enter), 5)

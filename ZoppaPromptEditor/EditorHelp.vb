@@ -1,6 +1,6 @@
 Friend NotInheritable Class EditorHelp
     Private ReadOnly sourceLines As String() =
-        EditorResources.GetText(EditorMessage.HelpBody).Split({vbCrLf, vbLf, vbCr}, StringSplitOptions.None)
+        EditorResources.GetHelpText().Split({vbCrLf, vbLf, vbCr}, StringSplitOptions.None)
     Private topLine As Integer
     Private maxTopLine As Integer
 

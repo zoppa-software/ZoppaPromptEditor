@@ -23,9 +23,12 @@ Public Class EditorResourcesTests
             Dim help = commands.Execute("help", Document.Open(Nothing))
             Assert.True(help.ShowHelp)
             Assert.False(help.ShouldExit)
-            Dim text = EditorResources.GetText(EditorMessage.HelpBody)
+            Dim text = EditorResources.GetHelpText()
+            Assert.StartsWith("zpe 1.0.0.000 ", text)
             Assert.Contains(":help", text)
             Assert.Contains(If(cultureName = "ja-JP", "ヘルプ", "Help"), text)
+            Assert.Contains("Copyright © 2026 zoppa software", text)
+            Assert.Contains(If(cultureName = "ja-JP", "開発者: zoppa software", "Author: zoppa software"), text)
         Finally
             CultureInfo.CurrentUICulture = originalCulture
         End Try

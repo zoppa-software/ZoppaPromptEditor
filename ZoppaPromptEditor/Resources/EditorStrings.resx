@@ -50,7 +50,9 @@
     <value>Usage: :no on (show line numbers) or :no off (hide line numbers).</value>
   </data>
   <data name="HelpBody" xml:space="preserve">
-    <value>zpe Help
+    <value>zpe {0} Help
+Copyright © 2026 zoppa software
+Author: zoppa software
 
 Editing
   Type to insert text at the cursor.

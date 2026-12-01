@@ -123,7 +123,6 @@ Public Class EditorInputTests
         buffer.Insert(2, 0, "b日")
         Dim keyboard As New EditorInput(buffer)
         keyboard.Handle(Key(ConsoleKey.F, control:=True), 5)
-        keyboard.Handle(Key(ConsoleKey.Spacebar, " "c), 5)
         keyboard.Handle(Key(ConsoleKey.A, "日"c), 5)
         keyboard.Handle(Key(ConsoleKey.Enter), 5)
         Assert.Equal((0, 0), keyboard.Cursor)
@@ -288,7 +287,7 @@ Public Class EditorInputTests
             Dim keyboard As New EditorInput(buffer)
 
             keyboard.Handle(Key(ConsoleKey.S, control:=True), 5)
-            Assert.Equal("save", keyboard.CommandText)
+            Assert.Equal("save ", keyboard.CommandText)
             Assert.Equal("before", IO.File.ReadAllText(path))
             keyboard.Handle(Key(ConsoleKey.Escape), 5)
             Assert.Null(keyboard.CommandText)
@@ -335,9 +334,8 @@ Public Class EditorInputTests
         Dim keyboard As New EditorInput(buffer)
 
         keyboard.Handle(Key(ConsoleKey.G, control:=True), 5)
-        Assert.Equal("go", keyboard.CommandText)
+        Assert.Equal("go ", keyboard.CommandText)
         Assert.Equal((0, 0), keyboard.Cursor)
-        keyboard.Handle(Key(ConsoleKey.Spacebar, " "c), 5)
         keyboard.Handle(Key(ConsoleKey.D2, "2"c), 5)
         keyboard.Handle(Key(ConsoleKey.Enter), 5)
         Assert.Null(keyboard.CommandText)
@@ -370,7 +368,7 @@ Public Class EditorInputTests
     Public Sub ControlFPreparesSearchAndWaitsForEnter()
         Dim keyboard As New EditorInput(Document.Open(Nothing))
         keyboard.Handle(Key(ConsoleKey.F, control:=True), 5)
-        Assert.Equal("search", keyboard.CommandText)
+        Assert.Equal("search ", keyboard.CommandText)
         Assert.Null(keyboard.SearchHighlights)
 
         keyboard.Handle(Key(ConsoleKey.Enter), 5)
@@ -384,9 +382,9 @@ Public Class EditorInputTests
         Try
             IO.File.WriteAllText(path, "日本語")
             Dim original = Document.Open(Nothing)
-            Dim keyboard As New EditorInput(original, readClipboard:=Function() $" ""{path}""")
+            Dim keyboard As New EditorInput(original, readClipboard:=Function() $"""{path}""")
             keyboard.Handle(Key(ConsoleKey.O, control:=True), 5)
-            Assert.Equal("open", keyboard.CommandText)
+            Assert.Equal("open ", keyboard.CommandText)
             keyboard.Handle(Key(ConsoleKey.V, control:=True), 5)
             Assert.Same(original, keyboard.ActiveDocument)
             Assert.Equal($"open ""{path}""", keyboard.CommandText)

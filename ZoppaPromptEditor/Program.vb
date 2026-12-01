@@ -8,7 +8,7 @@ Friend Module Program
             Console.WriteLine(EditorResources.GetText(EditorMessage.Usage))
             Console.WriteLine(EditorResources.GetText(EditorMessage.StartupOptions))
             Console.WriteLine()
-            Console.WriteLine(EditorResources.GetText(EditorMessage.HelpBody))
+            Console.WriteLine(EditorResources.GetHelpText())
             Return 0
         End If
 

@@ -159,19 +159,19 @@ Friend NotInheritable Class EditorInput
                     CutSelection()
                     Return
                 Case ConsoleKey.S
-                    command = "save"
+                    command = "save "
                     Return
                 Case ConsoleKey.O
-                    command = "open"
+                    command = "open "
                     Return
                 Case ConsoleKey.F
-                    command = "search"
+                    command = "search "
                     Return
                 Case ConsoleKey.G
-                    command = "go"
+                    command = "go "
                     Return
                 Case ConsoleKey.H
-                    command = "replace"
+                    command = "replace "
                     Return
                 Case ConsoleKey.Z
                     RestoreEditPosition(document.Undo())

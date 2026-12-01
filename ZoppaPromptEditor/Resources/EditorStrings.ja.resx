@@ -50,7 +50,9 @@
     <value>使い方: :no on（行番号を表示） / :no off（非表示）</value>
   </data>
   <data name="HelpBody" xml:space="preserve">
-    <value>zpe ヘルプ
+    <value>zpe {0} ヘルプ
+Copyright © 2026 zoppa software
+開発者: zoppa software
 
 編集
   文字を入力するとカーソル位置に挿入されます。
