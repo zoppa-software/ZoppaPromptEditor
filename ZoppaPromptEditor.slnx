@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ZoppaPromptEditor.Tests/ZoppaPromptEditor.Tests.vbproj" />
+  <Project Path="ZoppaPromptEditor/ZoppaPromptEditor.vbproj" />
+</Solution>
