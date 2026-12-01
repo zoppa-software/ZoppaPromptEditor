@@ -1,0 +1,92 @@
+Imports System.IO
+Imports System.Text
+Imports Xunit
+
+Public Class DocumentTests
+    <Fact>
+    Public Sub InsertSplitJoinAndRemoveUpdateDocument()
+        Dim buffer = Document.Open(Nothing)
+        Assert.Null(buffer.Path)
+        Assert.Empty(buffer(0))
+        Assert.False(buffer.Dirty)
+
+        Assert.Equal(9, buffer.Insert(0, 0, "日本語"))
+        buffer.Split(0, 6)
+        Assert.Equal(2, buffer.Count)
+        Assert.Equal(Of Byte)(Encoding.UTF8.GetBytes("日本"), buffer(0))
+        Assert.Equal(Of Byte)(Encoding.UTF8.GetBytes("語"), buffer(1))
+
+        buffer.Join(0)
+        buffer.Remove(0, 3, 6)
+        Assert.Equal(1, buffer.Count)
+        Assert.Equal("日語", buffer.GetDisplayText(0))
+        Assert.True(buffer.Dirty)
+    End Sub
+
+    <Fact>
+    Public Sub SaveNewFileUsesUtf8WithoutBom()
+        Dim filePath = Path.Combine(Path.GetTempPath(), $"zoppa-{Guid.NewGuid():N}.txt")
+        Try
+            Dim buffer = Document.Open(filePath)
+            Assert.False(File.Exists(filePath))
+            buffer.Insert(0, 0, "新規")
+            buffer.Save(filePath)
+
+            Assert.Equal(Of Byte)(Encoding.UTF8.GetBytes("新規"), File.ReadAllBytes(filePath))
+            Assert.Equal(Of Byte)(Encoding.UTF8.GetBytes("新規"), Document.Open(filePath)(0))
+            Assert.False(buffer.Dirty)
+        Finally
+            File.Delete(filePath)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub SaveExistingFilePreservesBomAndMixedLineEndings()
+        Dim filePath = Path.Combine(Path.GetTempPath(), $"zoppa-{Guid.NewGuid():N}.txt")
+        Dim original = "一行目" & vbCrLf & "二行目" & vbLf
+        Try
+            File.WriteAllText(filePath, original, Encoding.Unicode)
+            Dim buffer = Document.Open(filePath)
+            Assert.Equal(3, buffer.Count)
+            buffer.Insert(0, 0, "追記")
+            buffer.Save(filePath)
+
+            Dim expected = Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes("追記" & original))
+            Assert.Equal(Of Byte)(expected, File.ReadAllBytes(filePath))
+            Assert.False(buffer.Dirty)
+        Finally
+            File.Delete(filePath)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub SaveUtf8BomPreservesOriginalBytesAndLineEndings()
+        Dim filePath = Path.Combine(Path.GetTempPath(), $"zoppa-{Guid.NewGuid():N}.txt")
+        Dim encoding As New UTF8Encoding(True, True)
+        Try
+            File.WriteAllText(filePath, "日" & vbCr & "😀" & vbLf, encoding)
+            Dim buffer = Document.Open(filePath)
+            Assert.Equal(Of Byte)(encoding.GetBytes("日"), buffer(0))
+            Assert.Throws(Of ArgumentOutOfRangeException)(Sub() buffer.Split(1, 1))
+            buffer.Insert(1, 4, "本")
+            buffer.Save(filePath)
+
+            Dim expected = encoding.GetPreamble().Concat(encoding.GetBytes("日" & vbCr & "😀本" & vbLf))
+            Assert.Equal(Of Byte)(expected, File.ReadAllBytes(filePath))
+        Finally
+            File.Delete(filePath)
+        End Try
+    End Sub
+
+    <Fact>
+    Public Sub FailedSaveLeavesDocumentDirtyAndUnnamed()
+        Dim parentPath = Path.Combine(Path.GetTempPath(), $"zoppa-{Guid.NewGuid():N}")
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "未保存")
+
+        Assert.Throws(Of DirectoryNotFoundException)(Sub() buffer.Save(Path.Combine(parentPath, "note.txt")))
+        Assert.Null(buffer.Path)
+        Assert.True(buffer.Dirty)
+        Assert.Equal("未保存", buffer.GetDisplayText(0))
+    End Sub
+End Class

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>zpe</AssemblyName>
+    <RootNamespace>ZoppaPromptEditor</RootNamespace>
+    <NeutralLanguage>en</NeutralLanguage>
+    <OptionStrict>On</OptionStrict>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The SDK's satellite assembly compiler needs an explicit framework reference for VB. -->
+    <Reference Include="mscorlib" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Windows.Forms" />
+    <InternalsVisibleTo Include="ZoppaPromptEditor.Tests" />
+  </ItemGroup>
+</Project>

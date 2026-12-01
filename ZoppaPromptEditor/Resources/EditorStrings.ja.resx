@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Usage" xml:space="preserve">
+    <value>使い方: zpe [--encode 文字コード] [ファイルパス]</value>
+  </data>
+  <data name="StartupOptions" xml:space="preserve">
+    <value>  --encode 文字コード  指定した文字コードでファイルを開く
+  --help, -h          このヘルプを表示
+  例  zpe --encode shift_jis "古い メモ.txt"
+  --encode の省略時と auto 指定時は、BOM がなければ UTF-8 で開きます。</value>
+  </data>
+  <data name="InteractiveUsage" xml:space="preserve">
+    <value>エディタの実行には対話型コンソールが必要です。</value>
+  </data>
+  <data name="StartupError" xml:space="preserve">
+    <value>エディタを起動できませんでした: {0}</value>
+  </data>
+  <data name="NewFile" xml:space="preserve">
+    <value>[無題]</value>
+  </data>
+  <data name="InsertStatus" xml:space="preserve">
+    <value>{0}{1} | 挿入 | Esc: コマンド入力</value>
+  </data>
+  <data name="SelectionStatus" xml:space="preserve">
+    <value>{0}{1} | 選択 | Esc: 選択解除</value>
+  </data>
+  <data name="ClipboardWriteError" xml:space="preserve">
+    <value>クリップボードに書き込めなかったため、選択範囲を保持しました。</value>
+  </data>
+  <data name="ClipboardReadError" xml:space="preserve">
+    <value>クリップボードから文字列を貼り付けられませんでした。</value>
+  </data>
+  <data name="ClipboardNullCharacter" xml:space="preserve">
+    <value>選択範囲に NUL 文字が含まれているため、クリップボードに書き込めません。</value>
+  </data>
+  <data name="CommandHint" xml:space="preserve">
+    <value>:help で使えるコマンドを確認できます。</value>
+  </data>
+  <data name="GoUsage" xml:space="preserve">
+    <value>使い方: :go 行番号 / :go 0（先頭） / :go $（末尾）</value>
+  </data>
+  <data name="GoOutOfRange" xml:space="preserve">
+    <value>行番号は 1～{0} です。先頭には :go 0 で移動できます。</value>
+  </data>
+  <data name="LineNumbersUsage" xml:space="preserve">
+    <value>使い方: :no on（行番号を表示） / :no off（非表示）</value>
+  </data>
+  <data name="HelpBody" xml:space="preserve">
+    <value>zpe ヘルプ
+
+編集
+  文字を入力するとカーソル位置に挿入されます。
+  矢印キー        カーソルを移動
+  Home / End     行頭・行末へ移動
+  Page Up/Down   1 ページ移動
+  Enter          改行を挿入
+  Tab            タブを挿入
+  Backspace      カーソルの前の文字を削除
+  Delete         カーソル位置の文字を削除
+  Ctrl+Z         直前の編集を取り消す
+  Ctrl+Y         取り消した編集をやり直す
+
+選択
+  Ctrl+A で文書全体を選択します。
+  Shift を押しながら矢印、Home、End、Page Up/Down で範囲を選択します。
+  入力すると選択範囲を置き換えます。Backspace / Delete で削除します。
+  Ctrl+C で選択範囲をコピーし、Ctrl+X で切り取ります。
+  Ctrl+V で貼り付けます。選択範囲があれば置き換えます。
+  Esc で選択を解除します。
+
+コマンド
+  Esc を押し、コロンの後にコマンドを入力して Enter を押します。
+  :save [文字コード] [ファイル名]  保存
+  :sq [文字コード] [ファイル名]    保存して終了
+  :q               未保存の変更がなければ終了
+  :q!              未保存の変更を破棄して終了
+  :help            このヘルプを表示
+  :search [文字列]  文書内の文字列を検索
+  :replace 置換元 置換後  文書内の一致箇所を一括置換
+  :go 行番号        指定した行の先頭に移動（最初の行は 1）
+  :go 0 / :go $    文書の先頭 / 末尾に移動
+  :no on / :no off  左側の行番号を表示 / 非表示（起動時は表示）
+  Ctrl+G で :go を入力し、行番号か 0、$ を追記して Enter を押します。
+  :open [文字コード] ファイル名  既存ファイルを開く
+
+検索
+  Ctrl+F で最下行に :search が入力されます。
+  :search 日本語 のように検索語を入力し、Enter を押します。
+  大文字と小文字を区別し、本文中の一致箇所を強調表示します。
+  カーソル位置以降の最初の一致へ移動します。
+  末尾まで見つからなければ文書の先頭から探します。
+  編集すると強調表示も更新されます。
+  F3 で次の一致、Shift+F3 で前の一致へ移動します。
+  文書の端まで進むと、反対側から検索を続けます。
+
+置換
+  Ctrl+H で最下行に :replace が入力されます。
+  :replace 古い 新しい のように、文書内の文字列をまとめて置換します。
+  大文字・小文字を区別します。空白を含む文字列は二重引用符で囲みます。
+  例  :replace "古い メモ" "新しい メモ"
+  置換後に "" を指定すると、一致した文字列を削除します。
+  Ctrl+Z で一括置換を取り消せます。
+
+文字コードを指定して開く
+  Ctrl+O で最下行に :open が入力されます。
+  ファイル名などを追記し、Enter で開きます。
+  例  :open shift_jis "古い メモ.txt"
+  ファイル名に空白がある場合は、二重引用符で囲みます。
+  utf-8、utf-16、shift_jis、euc-jp、932 などを指定できます。
+  :open notes.txt は BOM で判定し、BOM がなければ UTF-8 で開きます。
+  同じ動作を明示するには :open auto notes.txt を使います。
+  指定した文字コードと BOM が異なる場合は読み込みを中止します。
+  未保存の変更がある場合は、先に :save で保存してください。
+
+保存
+  名前の付いた文書はファイル名を省略して保存できます。
+  文字コードを省略した :save は現在の文字コードと BOM を維持します。
+  :save "新しい メモ.txt" で、現在の文字コードのまま別名で保存します。
+  :save shift_jis "古い メモ.txt" で Shift_JIS に変換して保存します。
+  :save utf-8 は BOM なし、:save utf-8-bom は BOM 付きです。
+  :save が成功すると、次回以降も指定した文字コードで保存します。
+  既存の改行は、文字コードを変更しても維持します。
+  Ctrl+S で最下行に :save が入力されます。
+  必要に応じて文字コードやファイル名を追記し、Enter で保存します。
+  Ctrl+Q は未保存の変更がなければ終了します。
+  :sq は :save と同じ引数を取り、保存が成功したら終了します。
+  [+] は未保存の変更があることを示します。</value>
+  </data>
+  <data name="HelpFooter" xml:space="preserve">
+    <value>↑ / ↓: スクロール | Esc: 編集に戻る</value>
+  </data>
+  <data name="SearchResults" xml:space="preserve">
+    <value>{0} 件一致しました。</value>
+  </data>
+  <data name="SearchNoMatches" xml:space="preserve">
+    <value>一致する文字列がありません。</value>
+  </data>
+  <data name="ReplaceUsage" xml:space="preserve">
+    <value>使い方: :replace 置換元 置換後（空白を含む場合は二重引用符で囲む）</value>
+  </data>
+  <data name="ReplaceResult" xml:space="preserve">
+    <value>{0} 件置換しました。</value>
+  </data>
+  <data name="UnsavedChanges" xml:space="preserve">
+    <value>未保存の変更があります。:sq で保存して終了するか、:q! で破棄してください。</value>
+  </data>
+  <data name="FileNameRequired" xml:space="preserve">
+    <value>ファイル名を指定してください（例: :{0} notes.txt）。</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>保存しました。</value>
+  </data>
+  <data name="SaveError" xml:space="preserve">
+    <value>ファイルを保存できませんでした: {0}</value>
+  </data>
+  <data name="SaveUsage" xml:space="preserve">
+    <value>使い方: :{0} [文字コード] [ファイル名]（無題の文書はファイル名が必要です）</value>
+  </data>
+  <data name="SavedWithEncoding" xml:space="preserve">
+    <value>{0} で保存しました。</value>
+  </data>
+  <data name="OpenUsage" xml:space="preserve">
+    <value>使い方: :open [文字コード] ファイル名（例: :open shift_jis notes.txt）</value>
+  </data>
+  <data name="OpenUnsavedChanges" xml:space="preserve">
+    <value>別のファイルを開く前に :save で変更を保存してください。</value>
+  </data>
+  <data name="UnknownEncoding" xml:space="preserve">
+    <value>指定された文字コードに対応していません: {0}</value>
+  </data>
+  <data name="OpenBomMismatch" xml:space="preserve">
+    <value>指定は {0} ですが、ファイルの BOM は {1} を示しています。</value>
+  </data>
+  <data name="OpenError" xml:space="preserve">
+    <value>ファイルを開けませんでした: {0}</value>
+  </data>
+  <data name="Opened" xml:space="preserve">
+    <value>{0} を開きました（{1}）。</value>
+  </data>
+</root>

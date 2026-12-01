@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Usage" xml:space="preserve">
+    <value>Usage: zpe [--encode encoding] [file]</value>
+  </data>
+  <data name="StartupOptions" xml:space="preserve">
+    <value>  --encode encoding  Open the file using the specified encoding
+  --help, -h         Show this help
+  Example  zpe --encode shift_jis "old notes.txt"
+  Omit --encode or specify auto to use the BOM, or UTF-8 if absent.</value>
+  </data>
+  <data name="InteractiveUsage" xml:space="preserve">
+    <value>The editor requires an interactive console.</value>
+  </data>
+  <data name="StartupError" xml:space="preserve">
+    <value>Unable to start the editor: {0}</value>
+  </data>
+  <data name="NewFile" xml:space="preserve">
+    <value>[New file]</value>
+  </data>
+  <data name="InsertStatus" xml:space="preserve">
+    <value>{0}{1} | INSERT | Esc: command</value>
+  </data>
+  <data name="SelectionStatus" xml:space="preserve">
+    <value>{0}{1} | SELECT | Esc: clear selection</value>
+  </data>
+  <data name="ClipboardWriteError" xml:space="preserve">
+    <value>Could not write to the clipboard. The selection is still intact.</value>
+  </data>
+  <data name="ClipboardReadError" xml:space="preserve">
+    <value>Could not paste text from the clipboard.</value>
+  </data>
+  <data name="ClipboardNullCharacter" xml:space="preserve">
+    <value>Cannot write the selection to the clipboard because it contains a NUL character.</value>
+  </data>
+  <data name="CommandHint" xml:space="preserve">
+    <value>Use :help to see available commands.</value>
+  </data>
+  <data name="GoUsage" xml:space="preserve">
+    <value>Usage: :go line, :go 0 (start), or :go $ (end).</value>
+  </data>
+  <data name="GoOutOfRange" xml:space="preserve">
+    <value>Line number must be 1 through {0}. Use :go 0 to go to the start.</value>
+  </data>
+  <data name="LineNumbersUsage" xml:space="preserve">
+    <value>Usage: :no on (show line numbers) or :no off (hide line numbers).</value>
+  </data>
+  <data name="HelpBody" xml:space="preserve">
+    <value>zpe Help
+
+Editing
+  Type to insert text at the cursor.
+  Arrow keys     Move the cursor
+  Home / End    Move to the start or end of the line
+  Page Up/Down  Move one page
+  Enter         Insert a line break
+  Tab           Insert a tab
+  Backspace     Delete before the cursor
+  Delete        Delete at the cursor
+  Ctrl+Z        Undo the last edit
+  Ctrl+Y        Redo the last undone edit
+
+Selection
+  Press Ctrl+A to select the entire document.
+  Hold Shift with an arrow key, Home, End, Page Up, or Page Down.
+  Type to replace the selection, or use Backspace or Delete to remove it.
+  Press Ctrl+C to copy the selection or Ctrl+X to cut it.
+  Press Ctrl+V to paste, replacing the selection if there is one.
+  Press Esc to clear the selection.
+
+Commands
+  Press Esc, type a command after the colon, then press Enter.
+  :save [encoding] [file]  Save the document
+  :sq [encoding] [file]    Save and quit
+  :q            Quit if there are no unsaved changes
+  :q!           Discard changes and quit
+  :help         Open this help screen
+  :search [text]  Search for literal text
+  :replace old new  Replace matches throughout the document
+  :go line       Move to the start of the specified line (starts at 1)
+  :go 0 / :go $  Move to the start / end of the document
+  :no on / :no off  Show / hide line numbers (shown at startup)
+  Ctrl+G fills in :go. Add a line number, 0, or $, then press Enter.
+  :open [encoding] file  Open an existing file
+
+Search
+  Ctrl+F fills in :search on the command line.
+  Type a query, as in :search notes, and press Enter.
+  Search is case-sensitive and highlights matches in the document.
+  The cursor moves to the first match at or after its current position.
+  If there is no later match, the search wraps to the start.
+  Highlights update as you edit.
+  Press F3 for the next match or Shift+F3 for the previous match.
+  Navigation wraps at the start or end of the document.
+
+Replace
+  Ctrl+H fills in :replace on the command line.
+  Use :replace old new to replace text throughout the document.
+  The match is case-sensitive. Quote text containing spaces.
+  Example  :replace "old notes" "new notes"
+  Use "" as the replacement to delete matching text.
+  Press Ctrl+Z to undo the entire replacement.
+
+Open with an encoding
+  Ctrl+O fills in :open. Add a file name, then press Enter.
+  Example  :open shift_jis "old notes.txt"
+  Put paths containing spaces in double quotes.
+  Specify an encoding name such as utf-8, utf-16, shift_jis, or euc-jp,
+  or a code page number such as 932.
+  :open notes.txt uses the file's BOM, or UTF-8 if none is present.
+  Use :open auto notes.txt to request the same behavior explicitly.
+  Opening stops if the requested encoding conflicts with the BOM.
+  Save unsaved changes with :save before opening another file.
+
+Saving
+  A named document can be saved without typing its name again.
+  :save without an encoding keeps the current encoding and BOM.
+  Use :save "new notes.txt" to keep the encoding and save under a new name.
+  Example  :save shift_jis "old notes.txt"
+  Use :save utf-8 for no BOM, or :save utf-8-bom to include one.
+  After :save succeeds, future saves use the specified encoding.
+  Changing the encoding preserves existing line endings.
+  Ctrl+S fills in :save on the command line.
+  Add an encoding or file name as needed, then press Enter to save.
+  Ctrl+Q quits if there are no unsaved changes.
+  :sq takes the same arguments as :save and quits after a successful save.
+  [+] marks a document with unsaved changes.</value>
+  </data>
+  <data name="HelpFooter" xml:space="preserve">
+    <value>Up/Down: scroll | Esc: return to editing</value>
+  </data>
+  <data name="SearchResults" xml:space="preserve">
+    <value>Matches: {0}.</value>
+  </data>
+  <data name="SearchNoMatches" xml:space="preserve">
+    <value>No matches found.</value>
+  </data>
+  <data name="ReplaceUsage" xml:space="preserve">
+    <value>Usage: :replace old new (quote text containing spaces)</value>
+  </data>
+  <data name="ReplaceResult" xml:space="preserve">
+    <value>Replacements: {0}.</value>
+  </data>
+  <data name="UnsavedChanges" xml:space="preserve">
+    <value>Unsaved changes. Use :sq to save and quit or :q! to discard.</value>
+  </data>
+  <data name="FileNameRequired" xml:space="preserve">
+    <value>Specify a file name, for example :{0} notes.txt</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Saved.</value>
+  </data>
+  <data name="SaveError" xml:space="preserve">
+    <value>Could not save the file: {0}</value>
+  </data>
+  <data name="SaveUsage" xml:space="preserve">
+    <value>Usage: :{0} [encoding] [file] (an unnamed document requires a file name)</value>
+  </data>
+  <data name="SavedWithEncoding" xml:space="preserve">
+    <value>Saved using {0}.</value>
+  </data>
+  <data name="OpenUsage" xml:space="preserve">
+    <value>Usage: :open [encoding] &lt;file&gt; (for example :open shift_jis notes.txt)</value>
+  </data>
+  <data name="OpenUnsavedChanges" xml:space="preserve">
+    <value>Save your changes with :save before opening another file.</value>
+  </data>
+  <data name="UnknownEncoding" xml:space="preserve">
+    <value>Unknown encoding: {0}</value>
+  </data>
+  <data name="OpenBomMismatch" xml:space="preserve">
+    <value>The requested encoding is {0}, but the file's BOM indicates {1}.</value>
+  </data>
+  <data name="OpenError" xml:space="preserve">
+    <value>Could not open the file: {0}</value>
+  </data>
+  <data name="Opened" xml:space="preserve">
+    <value>Opened {0} ({1}).</value>
+  </data>
+</root>
