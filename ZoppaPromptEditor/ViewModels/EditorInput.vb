@@ -220,6 +220,13 @@ Friend NotInheritable Class EditorInput
             End Select
         End If
 
+        ' カーソルを移動した後の入力は、移動前の入力と別の履歴にする。
+        Select Case key.Key
+            Case ConsoleKey.LeftArrow, ConsoleKey.RightArrow, ConsoleKey.UpArrow, ConsoleKey.DownArrow,
+                 ConsoleKey.Home, ConsoleKey.End, ConsoleKey.PageUp, ConsoleKey.PageDown
+                document.BreakMerge()
+        End Select
+
         Select Case key.Key
             Case ConsoleKey.LeftArrow, ConsoleKey.RightArrow, ConsoleKey.UpArrow, ConsoleKey.DownArrow,
                  ConsoleKey.Home, ConsoleKey.End, ConsoleKey.PageUp, ConsoleKey.PageDown
@@ -291,7 +298,8 @@ Friend NotInheritable Class EditorInput
             Case ConsoleKey.Tab
                 ApplyEdit(Sub() Insert(vbTab))
             Case Else
-                If input IsNot Nothing Then ApplyEdit(Sub() Insert(input))
+                ' 空白以外の文字入力だけを連続する1つの編集にまとめる（空白・改行・削除は区切りになる）。
+                If input IsNot Nothing Then ApplyEdit(Sub() Insert(input), mergeable:=input.All(Function(c) Not Char.IsWhiteSpace(c)))
         End Select
     End Sub
 
@@ -390,8 +398,8 @@ Friend NotInheritable Class EditorInput
         End Try
     End Sub
 
-    Private Sub ApplyEdit(action As Action)
-        document.BeginEdit(Cursor)
+    Private Sub ApplyEdit(action As Action, Optional mergeable As Boolean = False)
+        document.BeginEdit(Cursor, mergeable)
         Try
             action()
             ' An edit can join adjacent text elements at the cursor.

@@ -180,6 +180,8 @@ Friend NotInheritable Class Editor
         Dim textWidth = width - gutterWidth
         topRow = Math.Min(row, Math.Max(topRow, row - Math.Max(1, bodyHeight) + 1))
         Dim highlights = keyboard.SearchHighlights
+        If highlights IsNot Nothing AndAlso bodyHeight > 0 Then highlights.Prefetch(topRow, topRow + bodyHeight - 1)
+        If bodyHeight > 0 Then Utf8Text.PrefetchCheckpoints(LinesAround(document, topRow, topRow + bodyHeight - 1))
         Dim matchSpace = If(highlights IsNot Nothing AndAlso cursor.ByteOffset < document(row).Count, Math.Min(2, textWidth), 0)
         leftCell = Math.Min(cursorCell, Math.Max(leftCell, cursorCell - textWidth + matchSpace))
         Dim selection = keyboard.SelectedRange
@@ -221,6 +223,17 @@ Friend NotInheritable Class Editor
                           background:=colors.CommandBackground)
         renderer.EndFrame(If(bodyHeight > 0, gutterWidth + cursorCell - leftCell, 0), If(bodyHeight > 0, row - topRow, 0))
     End Sub
+
+    ''' <summary>
+    ''' 表示範囲の前後 EditorSearch.PrefetchMargin 行の行の内容（配列）を返す。
+    ''' </summary>
+    Private Shared Iterator Function LinesAround(document As Document, firstVisible As Integer, lastVisible As Integer) As IEnumerable(Of Byte())
+        Dim first = Math.Max(0, firstVisible - EditorSearch.PrefetchMargin)
+        Dim last = Math.Min(document.Count - 1, lastVisible + EditorSearch.PrefetchMargin)
+        For row = first To last
+            Yield CType(document(row), Byte())
+        Next
+    End Function
 
     Private Shared Function SelectionCells(document As Document, row As Integer,
                                            selection As (StartRow As Integer, StartOffset As Integer, EndRow As Integer, EndOffset As Integer)
