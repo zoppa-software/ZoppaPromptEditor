@@ -50,128 +50,165 @@
     <value>Usage: :no on (show line numbers) or :no off (hide line numbers).</value>
   </data>
   <data name="HelpBody" xml:space="preserve">
-    <value>zpe Help
+    <value>zpe (zoppa prompt editor)
 Version: {0}
 Copyright © 2026 zoppa software
 Author: zoppa software
 
 Overview
-  zpe is a text editor that runs in a terminal.
-  It opens, edits, and saves files in several encodings, including UTF-8, UTF-16, and Shift_JIS.
-  Full-width and combining characters are treated as single units when moving the cursor or deleting.
+  zpe is a terminal-based text editor.
+  Open, edit, and save files in UTF-8, UTF-16, Shift_JIS, and other encodings.
+  Many keyboard shortcuts are similar to those in Notepad.
 
 Basic usage
   Start: zpe [--encode encoding] [file]
-  Omit the file to edit an untitled document.
+  Omit the file path to edit an untitled document.
   Type to insert text at the cursor.
   Press Esc, type a command after the colon, then press Enter to run it.
   Use :save to save and :q to quit.
-  The bottom line shows the file name, [+] when there are unsaved changes, and the cursor position (line:column).
-  Use --help or -h to show startup options.
+  The bottom line shows:
+  - The file name
+  - [+] when there are unsaved changes
+  - The cursor position (line:column)
 
 Startup examples
-  zpe "work notes.txt"                    Open a file
-  zpe --encode shift_jis "old notes.txt"   Open with a specific encoding
-  If the file does not exist yet, it is created on the first save.
-  Without an encoding option, zpe uses the BOM, or UTF-8 if no BOM is present.
+  Example: zpe work-notes.txt
+    Open a file.
+  Example: zpe --encode shift_jis "old notes.txt"
+    Open a file using a specific encoding.
+  Example: zpe --help or zpe -h
+    Show startup options.
+  Notes
+    If the file does not exist, zpe creates it on the first save.
+    If you omit the encoding, zpe detects it from the byte order mark (BOM).
+    If there is no BOM, zpe opens the file as UTF-8.
 
 Using this help
   Scroll with Up, Down, or the mouse wheel. Press Esc to return to editing.
 
 Keys and commands
 
-Editing
-  Type to insert text at the cursor.
-  Arrow keys     Move the cursor
-  Home / End    Move to the start or end of the line
-  Page Up/Down  Move one page
-  Enter         Insert a line break
-  Tab           Insert a tab
-  Backspace     Delete before the cursor
-  Delete        Delete at the cursor
-  Ctrl+Z        Undo the last edit
-  Ctrl+Y        Redo the last undone edit
-  Backspace at the start of a line or Delete at its end joins adjacent lines.
-  Making a new edit after Undo clears the redo history.
+  Editing
+    Type to insert text at the cursor.
+    Arrow keys    Move the cursor
+    Home / End    Move to the start or end of the line
+    Page Up/Down  Move one page
+    Enter         Insert a line break
+    Tab           Insert a tab
+    Backspace     Delete the character before the cursor
+    Delete        Delete the character at the cursor
+    Ctrl+Z        Undo the last edit
+    Ctrl+Y        Redo the last undone edit
+    Notes
+      Backspace at the start of a line joins it to the previous line.
+      Delete at the end of a line joins it to the next line.
+      Making a new edit after Undo clears the redo history.
 
-Selection
-  Press Ctrl+A to select the entire document.
-  Hold Shift with an arrow key, Home, End, Page Up, or Page Down.
-  Type to replace the selection, or use Backspace or Delete to remove it.
-  Press Ctrl+C to copy the selection or Ctrl+X to cut it.
-  Press Ctrl+V to paste, replacing the selection if there is one.
-  Press Esc to clear the selection.
-  Hold the left mouse button and drag to select text.
-  Drag above or below the text area to scroll and extend the selection.
+  Selecting and copying
+    Hold Shift while pressing an arrow key, Home, End, Page Up, or Page Down
+    to select text. Press Esc to clear the selection.
+    You can also select text by holding the left mouse button and dragging.
+    Drag above or below the text area to scroll and extend the selection.
+    Shortcuts
+      Ctrl+A      Select the entire document
+      Ctrl+C      Copy the selection
+      Ctrl+X      Cut the selection
+      Ctrl+V      Paste
+    Typing replaces the selected text.
+    Press Backspace or Delete to remove the selection.
 
-Commands
-  Press Esc, type a command after the colon, then press Enter.
-  The colon is already displayed. For :go 12, type go 12.
-  Backspace deletes the last character. When there is no text after the
-  colon, press Backspace or Enter to return to editing.
-  :save [encoding] [file]  Save the document
-  :sq [encoding] [file]    Save and quit
-  :q            Quit if there are no unsaved changes
-  :q!           Discard changes and quit
-  :help         Open this help screen
-  :search [text]  Search for literal text
-  :replace old new  Replace matches throughout the document
-  :go line       Move to the start of the specified line (starts at 1)
-  :go 0 / :go $  Move to the start / end of the document
-  :no on / :no off  Show / hide line numbers (shown at startup)
-  Ctrl+G fills in :go. Add a line number, 0, or $, then press Enter.
-  :open [encoding] file  Open an existing file
+  Commands
+    Press Esc, type a command after the colon, then press Enter.
+    The colon is already displayed. For :go 12, type go 12.
+    Backspace deletes the last character. When there is no text after
+    the colon, press Backspace or Enter to return to editing.
+    Command list
+      :save [encoding] [file]  Save the document
+      :sq [encoding] [file]    Save and quit
+      :q                       Quit if there are no unsaved changes
+      :q!                      Discard unsaved changes and quit
+      :help                    Open this help screen
+      :search [text]           Search the document
+      :replace old new         Replace matches throughout the document
+      :go line                 Go to the start of a line (starting at 1)
+      :go 0                    Go to the start of the document
+      :go $                    Go to the end of the document
+      :no on                   Show line numbers (the startup default)
+      :no off                  Hide line numbers
+      :open [encoding] file    Open an existing file
 
-Search
-  Ctrl+F fills in :search on the command line.
-  Type a query, as in :search notes, and press Enter.
-  Search is case-sensitive and highlights matches in the document.
-  Search works one line at a time. Spaces and punctuation match literally.
-  The cursor moves to the first match at or after its current position.
-  If there is no later match, the search wraps to the start.
-  Highlights update as you edit.
-  Press F3 or Ctrl+N for the next match, and Shift+F3 or Ctrl+P for the previous match.
-  Navigation wraps at the start or end of the document.
-  Use Ctrl+N or Ctrl+P if the terminal does not pass through F3.
+  Search
+    Type a query such as :search notes, then press Enter.
+    Search is case-sensitive and highlights matches in the document.
+    It works one line at a time. Spaces and punctuation match literally.
+    The cursor moves to the first match at or after its current position.
+    Highlights update as you edit.
+    Shortcuts
+      Ctrl+F              Fill in :search on the command line
+      F3 / Ctrl+N         Go to the next match
+      Shift+F3 / Ctrl+P   Go to the previous match
+    Search wraps when it reaches either end of the document.
 
-Replace
-  Ctrl+H fills in :replace on the command line.
-  Use :replace old new to replace text throughout the document.
-  Matches are case-sensitive and non-overlapping.
-  Use double quotes around an argument with spaces. Double a quote inside
-  a quoted argument to include a literal quote.
-  Example  :replace "old notes" "new notes"
-  Use "" as the replacement to delete matching text.
-  Press Ctrl+Z to undo the entire replacement.
+  Replace
+    Use :replace old new to replace text throughout the document.
+    zpe processes non-overlapping matches from the start of each line.
+    Shortcut
+      Ctrl+H      Fill in :replace on the command line
+    Examples
+      :replace "old notes" "new notes"
+        Use double quotes around arguments with spaces. Double a quote
+        inside a quoted argument to include a literal quote.
+      :replace "text to remove" ""
+        Use an empty replacement to delete each match.
+    Notes
+      Matches are case-sensitive.
+      Press Ctrl+Z to undo the entire replacement.
 
-Open with an encoding
-  Ctrl+O fills in :open. Add a file name, then press Enter.
-  Example  :open shift_jis "old notes.txt"
-  Put paths containing spaces in double quotes.
-  Specify an encoding name such as utf-8, utf-16, shift_jis, or euc-jp,
-  or a code page number such as 932.
-  :open notes.txt uses the file's BOM, or UTF-8 if none is present.
-  Use :open auto notes.txt to request the same behavior explicitly.
-  Opening stops if the requested encoding conflicts with the BOM.
-  Save unsaved changes with :save before opening another file.
+  Opening files
+    Enter the file name and press Enter to open it.
+    Example: :open shift_jis "old notes.txt"
+    Put paths containing spaces in double quotes.
+    Shortcut
+      Ctrl+O      Fill in :open on the command line
+    Encodings
+      Use an encoding name such as utf-8, utf-16, shift_jis, or euc-jp,
+      or a code page number such as 932.
+    Automatic detection
+      :open notes.txt uses the file's BOM, or UTF-8 if there is no BOM.
+      :open auto notes.txt explicitly requests the same behavior.
+    Before opening
+      Opening stops if the specified encoding conflicts with the BOM.
+      Use :save first if the current document has unsaved changes.
 
-Saving
-  A named document can be saved without typing its name again.
-  For an untitled document, give the first save a name, such as
-  :save "work notes.txt". An existing file at the destination is overwritten.
-  :save without an encoding keeps the current encoding and BOM.
-  Use :save "new notes.txt" to keep the encoding and save under a new name.
-  Example  :save shift_jis "old notes.txt"
-  Use :save utf-8 for no BOM, or :save utf-8-bom to include one.
-  After :save succeeds, future saves use the specified encoding.
-  Changing the encoding preserves existing line endings.
-  Ctrl+S fills in :save on the command line.
-  Add an encoding or file name as needed, then press Enter to save.
-  Ctrl+Q quits if there are no unsaved changes.
-  :sq takes the same arguments as :save and quits after a successful save.
-  If a character cannot be represented in the chosen encoding, zpe reports
-  a save error. Save again with an encoding that supports it, such as UTF-8.
-  [+] marks a document with unsaved changes.</value>
+  Saving
+    For a named document, use :save without a file name to save in place.
+    Give an untitled document a file name on its first save, for example:
+      :save "work notes.txt"
+    An existing file at the destination is overwritten.
+    Omitting the encoding keeps the document's current encoding and BOM.
+    Commands
+      :save "new notes.txt" saves under a new name with the same encoding.
+      :save shift_jis "old notes.txt" saves using Shift_JIS.
+      :save utf-8 saves without a BOM. :save utf-8-bom saves with one.
+      Future saves use the specified encoding after a successful save.
+      Changing the encoding preserves the existing line endings.
+      :sq takes the same arguments as :save and quits after saving.
+    Shortcuts
+      Ctrl+S    Fill in :save. Add an encoding or file name as needed,
+                then press Enter to save.
+      Ctrl+Q    Quit if there are no unsaved changes.
+    Save errors
+      If a character cannot be represented in the chosen encoding, zpe
+      reports a save error. Try an encoding that supports it, such as UTF-8.
+    Unsaved changes
+      [+] marks a document with unsaved changes.
+
+  Moving to a line
+    Type :go followed by a line number, 0, or $, then press Enter.
+    A line number moves to the start of that line. :go 0 moves to the
+    start of the document, and :go $ moves to its end.
+    Shortcut
+      Ctrl+G      Fill in :go on the command line.</value>
   </data>
   <data name="HelpFooter" xml:space="preserve">
     <value>Up/Down: scroll | Esc: return to editing</value>

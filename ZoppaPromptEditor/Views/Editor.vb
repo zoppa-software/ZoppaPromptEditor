@@ -7,6 +7,10 @@ Friend NotInheritable Class Editor
     ''' <summary>ドラッグによる自動スクロールの間隔。単位はミリ秒。</summary>
     Private Const AutoScrollIntervalMs As Long = 80
 
+    ''' <summary>ヘルプの見出しに使う濃いグレーの背景色と標準コンソール色。</summary>
+    Private Shared ReadOnly HelpHeadingBackground As (Rgb As Integer, Fallback As ConsoleColor)? =
+        (&H404040, ConsoleColor.DarkGray)
+
     ''' <summary>入力を処理し、文書とカーソルの状態を保持する。</summary>
     Private ReadOnly keyboard As EditorInput
 
@@ -206,9 +210,15 @@ Friend NotInheritable Class Editor
         Dim help = keyboard.ActiveHelp
         If help IsNot Nothing Then
             Dim helpHeight = Math.Max(1, bodyHeight)
-            Dim lines = help.GetPage(width, helpHeight)
+            Dim lines = help.GetStyledPage(width, helpHeight)
             For screenRow = 0 To helpHeight - 1
-                renderer.WriteRow(If(screenRow < lines.Length, lines(screenRow), ""), screenRow, 0)
+                If screenRow < lines.Length Then
+                    Dim line = lines(screenRow)
+                    renderer.WriteRow(line.Text, screenRow, 0,
+                                      background:=If(line.IsHeading, HelpHeadingBackground, Nothing))
+                Else
+                    renderer.WriteRow("", screenRow, 0)
+                End If
             Next
             If bodyHeight > 0 Then
                 renderer.WriteRow(EditorResources.GetText(EditorMessage.HelpFooter), bodyHeight, 0)

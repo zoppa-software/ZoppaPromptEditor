@@ -19,8 +19,24 @@ Friend NotInheritable Class EditorHelp
     ''' <param name="height">表示できる最大行数。</param>
     ''' <returns>現在のページに表示する行。</returns>
     Public Function GetPage(width As Integer, height As Integer) As String()
-        Dim lines = sourceLines.SelectMany(Function(line) Display.Wrap(line, width)).ToArray()
-        maxTopLine = Math.Max(0, lines.Length - height)
+        Return GetStyledPage(width, height).Select(Function(line) line.Text).ToArray()
+    End Function
+
+    ''' <summary>表示する各行を、折り返し前の見出し情報とともに返す。</summary>
+    ''' <param name="width">折り返し幅。単位は表示セル。</param>
+    ''' <param name="height">表示できる最大行数。</param>
+    Public Function GetStyledPage(width As Integer, height As Integer) As (Text As String, IsHeading As Boolean)()
+        Dim lines As New List(Of (Text As String, IsHeading As Boolean))()
+        For index = 0 To sourceLines.Length - 1
+            Dim source = sourceLines(index)
+            ' タイトルと、空行の直後にある字下げなしの行を見出しとして扱う。
+            Dim isHeading = source.Length > 0 AndAlso Not Char.IsWhiteSpace(source(0)) AndAlso
+                (index = 0 OrElse String.IsNullOrWhiteSpace(sourceLines(index - 1)))
+            For Each line In Display.Wrap(source, width)
+                lines.Add((line, isHeading))
+            Next
+        Next
+        maxTopLine = Math.Max(0, lines.Count - height)
         topLine = Math.Min(topLine, maxTopLine)
         Return lines.Skip(topLine).Take(height).ToArray()
     End Function

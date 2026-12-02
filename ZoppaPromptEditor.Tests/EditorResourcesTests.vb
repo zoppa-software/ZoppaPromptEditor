@@ -24,7 +24,7 @@ Public Class EditorResourcesTests
             Assert.True(help.ShowHelp)
             Assert.False(help.ShouldExit)
             Dim text = EditorResources.GetHelpText()
-            Dim heading = If(cultureName = "ja-JP", "zpe ヘルプ", "zpe Help")
+            Dim heading = If(cultureName = "ja-JP", "zpe（zoppa prompt editor）", "zpe (zoppa prompt editor)")
             Dim versionLine = If(cultureName = "ja-JP", "バージョン: 1.0.0.1", "Version: 1.0.0.1")
             Assert.StartsWith(heading & vbLf & versionLine & vbLf, text.Replace(vbCrLf, vbLf))
             Assert.Contains(":help", text)
