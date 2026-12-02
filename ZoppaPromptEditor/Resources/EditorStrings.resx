@@ -54,6 +54,22 @@
 Copyright © 2026 zoppa software
 Author: zoppa software
 
+Overview
+  zpe is a text editor that runs in a terminal.
+  It opens, edits, and saves files in several encodings, including UTF-8, UTF-16, and Shift_JIS.
+  Full-width and combining characters are treated as single units when moving the cursor or deleting.
+
+Basic usage
+  Start: zpe [--encode encoding] [file]
+  Omit the file to edit an untitled document.
+  Type to insert text at the cursor.
+  Press Esc, type a command after the colon, then press Enter to run it.
+  Use :save to save and :q to quit.
+  The bottom line shows the file name, [+] when there are unsaved changes, and the cursor position (line:column).
+  Use --help or -h to show startup options.
+
+Keys and commands
+
 Editing
   Type to insert text at the cursor.
   Arrow keys     Move the cursor
