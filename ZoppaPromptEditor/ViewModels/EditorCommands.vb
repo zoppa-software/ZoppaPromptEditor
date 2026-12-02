@@ -129,8 +129,7 @@ Friend NotInheritable Class EditorCommands
         End If
 
         Dim encoding As Encoding = Nothing
-        If parts.FilePath IsNot Nothing AndAlso Not String.Equals(parts.First, "auto", StringComparison.OrdinalIgnoreCase) AndAlso
-            Not FileEncodings.TryResolve(parts.First, encoding) Then
+        If parts.FilePath IsNot Nothing AndAlso Not GetEncodingByName(parts.First, encoding) Then
             Return New Result With {.Message = EditorResources.FormatText(EditorMessage.UnknownEncoding, parts.First)}
         End If
 
@@ -143,6 +142,22 @@ Friend NotInheritable Class EditorCommands
         Catch ex As Exception When Document.IsFileError(ex)
             Return New Result With {.Message = EditorResources.FormatText(EditorMessage.OpenError, ex.Message)}
         End Try
+    End Function
+
+    ''' <summary>
+    ''' エンコーディング名を解決する。未指定または "auto" の場合は Nothing を返して成功とする。
+    ''' </summary>
+    Friend Shared Function GetEncodingByName(encodeName As String, ByRef getEncoding As Encoding) As Boolean
+        getEncoding = Nothing
+        If encodeName Is Nothing OrElse String.Equals(encodeName, "auto", StringComparison.OrdinalIgnoreCase) Then
+            Return True
+        End If
+        Dim encoding As Encoding = Nothing
+        If Not FileEncodings.TryResolve(encodeName, encoding) Then
+            Return False
+        End If
+        getEncoding = encoding
+        Return True
     End Function
 
     Private Shared Function SaveWithEncoding(commandName As String, arguments As String, document As Document) As Result

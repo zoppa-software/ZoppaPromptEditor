@@ -7,12 +7,13 @@ Public Class StartupArgumentsTests
     Public Sub ReadsAnEncodingBeforeOrAfterTheFilePath()
         Dim path As String = Nothing
         Dim encodingName As String = Nothing
+        Dim ishelp As Boolean = False
 
-        Assert.True(Program.TryReadArguments({"--encode", "shift_jis", "古い メモ.txt"}, path, encodingName))
+        Assert.True(Program.TryReadArguments({"--encode", "shift_jis", "古い メモ.txt"}, path, encodingName, ishelp))
         Assert.Equal("古い メモ.txt", path)
         Assert.Equal("shift_jis", encodingName)
 
-        Assert.True(Program.TryReadArguments({"古い メモ.txt", "--encode=932"}, path, encodingName))
+        Assert.True(Program.TryReadArguments({"古い メモ.txt", "--encode=932"}, path, encodingName, ishelp))
         Assert.Equal("古い メモ.txt", path)
         Assert.Equal("932", encodingName)
     End Sub
@@ -21,11 +22,13 @@ Public Class StartupArgumentsTests
     Public Sub PreservesOpeningAFileWithoutAnEncodingOption()
         Dim path As String = Nothing
         Dim encodingName As String = Nothing
-        Assert.True(Program.TryReadArguments({"メモ.txt"}, path, encodingName))
+        Dim ishelp As Boolean = False
+
+        Assert.True(Program.TryReadArguments({"メモ.txt"}, path, encodingName, ishelp))
         Assert.Equal("メモ.txt", path)
         Assert.Null(encodingName)
 
-        Assert.True(Program.TryReadArguments({"--", "--encode"}, path, encodingName))
+        Assert.True(Program.TryReadArguments({"--", "--encode"}, path, encodingName, ishelp))
         Assert.Equal("--encode", path)
         Assert.Null(encodingName)
     End Sub
@@ -34,12 +37,13 @@ Public Class StartupArgumentsTests
     Public Sub RejectsMissingOrDuplicateEncodingOptionsAndExtraFiles()
         Dim path As String = Nothing
         Dim encodingName As String = Nothing
+        Dim ishelp As Boolean = False
 
-        Assert.False(Program.TryReadArguments({"--encode", "メモ.txt"}, path, encodingName))
-        Assert.False(Program.TryReadArguments({"メモ.txt", "--encode"}, path, encodingName))
-        Assert.False(Program.TryReadArguments({"--encode=", "メモ.txt"}, path, encodingName))
-        Assert.False(Program.TryReadArguments({"--encode", "932", "--encode=utf-8", "メモ.txt"}, path, encodingName))
-        Assert.False(Program.TryReadArguments({"--encode", "932", "a.txt", "b.txt"}, path, encodingName))
+        Assert.False(Program.TryReadArguments({"--encode", "メモ.txt"}, path, encodingName, ishelp))
+        Assert.False(Program.TryReadArguments({"メモ.txt", "--encode"}, path, encodingName, ishelp))
+        Assert.False(Program.TryReadArguments({"--encode=", "メモ.txt"}, path, encodingName, ishelp))
+        Assert.False(Program.TryReadArguments({"--encode", "932", "--encode=utf-8", "メモ.txt"}, path, encodingName, ishelp))
+        Assert.False(Program.TryReadArguments({"--encode", "932", "a.txt", "b.txt"}, path, encodingName, ishelp))
     End Sub
 
     <Fact>

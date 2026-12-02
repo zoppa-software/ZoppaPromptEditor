@@ -9,15 +9,15 @@ zpe は、Windows の対話型コンソールで動作する VB.NET のテキス
 | 実装 | 責務 |
 | --- | --- |
 | [Program](ZoppaPromptEditor/Program.vb) | 起動引数と `--help` の処理、初期文書の読み込み、コンソール設定の復元 |
-| [Editor](ZoppaPromptEditor/Editor.vb) | キー入力のイベントループ、表示範囲、本文・最下行・ヘルプの描画 |
-| [EditorInput](ZoppaPromptEditor/EditorInput.vb) | キーの解釈、カーソルと選択範囲、編集操作、クリップボード、コマンドの結果の適用 |
-| [EditorCommands](ZoppaPromptEditor/EditorCommands.vb) | コマンド引数の検証、ファイルの読み込みと保存、終了判断、移動先や表示設定の返却 |
-| [Document](ZoppaPromptEditor/Document.vb) | 文書バッファ、編集と履歴、ファイル入出力 |
-| [EditorSearch](ZoppaPromptEditor/EditorSearch.vb)、[Utf8Pattern](ZoppaPromptEditor/Utf8Pattern.vb) | 本文中の一致範囲と移動先の計算、検索と一括置換で共有する UTF-8 の照合 |
-| [Utf8Text](ZoppaPromptEditor/Utf8Text.vb)、[Display](ZoppaPromptEditor/Display.vb) | UTF-8 上の文字境界、表示セルとの座標変換、描画用の切り出しと折り返し |
-| [ConsoleRenderer](ZoppaPromptEditor/ConsoleRenderer.vb)、[WindowsConsoleMode](ZoppaPromptEditor/WindowsConsoleMode.vb) | 変更行の描画、カーソル配置、Windows コンソールの入出力モード |
-| [EditorColors](ZoppaPromptEditor/EditorColors.vb) | `zpe.exe.config` から行番号・`~`・強調表示の色を読み込む |
-| [EditorHelp](ZoppaPromptEditor/EditorHelp.vb)、[EditorResources](ZoppaPromptEditor/EditorResources.vb) | ヘルプの表示範囲とスクロール、表示言語に応じたリソースの取得 |
+| [Editor](ZoppaPromptEditor/Views/Editor.vb) | キー入力のイベントループ、表示範囲、本文・最下行・ヘルプの描画 |
+| [EditorInput](ZoppaPromptEditor/ViewModels/EditorInput.vb) | キーの解釈、カーソルと選択範囲、編集操作、クリップボード、コマンドの結果の適用 |
+| [EditorCommands](ZoppaPromptEditor/ViewModels/EditorCommands.vb) | コマンド引数の検証、ファイルの読み込みと保存、終了判断、移動先や表示設定の返却 |
+| [Document](ZoppaPromptEditor/Models/Document.vb) | 文書バッファ、編集と履歴、ファイル入出力 |
+| [EditorSearch](ZoppaPromptEditor/Models/EditorSearch.vb)、[Utf8Pattern](ZoppaPromptEditor/Models/Utf8Pattern.vb) | 本文中の一致範囲と移動先の計算、検索と一括置換で共有する UTF-8 の照合 |
+| [Utf8Text](ZoppaPromptEditor/Models/Utf8Text.vb)、[Display](ZoppaPromptEditor/Views/Display.vb) | UTF-8 上の文字境界、表示セルとの座標変換、描画用の切り出しと折り返し |
+| [ConsoleRenderer](ZoppaPromptEditor/Views/ConsoleRenderer.vb)、[WindowsConsoleMode](ZoppaPromptEditor/Views/WindowsConsoleMode.vb) | 変更行の描画、カーソル配置、Windows コンソールの入出力モード |
+| [EditorColors](ZoppaPromptEditor/Views/EditorColors.vb) | `zpe.exe.config` から行番号・`~`・強調表示の色を読み込む |
+| [EditorHelp](ZoppaPromptEditor/ViewModels/EditorHelp.vb)、[EditorResources](ZoppaPromptEditor/Resources/EditorResources.vb) | ヘルプの表示範囲とスクロール、表示言語に応じたリソースの取得 |
 
 `Program.Main` が文書を開いて `Editor.Run` を開始します。入力ループは `Console.ReadKey` で取得したキーを `EditorInput.Handle` に渡します。`Editor` は確定した状態を参照して次の画面を描画します。ウィンドウの寸法が変わったときも描画を更新します。
 
@@ -37,7 +37,7 @@ zpe は、Windows の対話型コンソールで動作する VB.NET のテキス
 
 ## ファイル入出力と表示言語
 
-- `--encode`、`:open`、`:save` の文字コード名やコードページ番号は [FileEncodings](ZoppaPromptEditor/FileEncodings.vb) で解決します。読み込み時に指定が省略された場合や `auto` の場合は BOM を判定し、BOM がなければ UTF-8 を使います。明示した文字コードと既存の BOM が食い違う場合は、読み込みエラーとして扱います。`:open` は未保存の文書があると切り替えを止めます。
+- `--encode`、`:open`、`:save` の文字コード名やコードページ番号は [FileEncodings](ZoppaPromptEditor/Models/FileEncodings.vb) で解決します。読み込み時に指定が省略された場合や `auto` の場合は BOM を判定し、BOM がなければ UTF-8 を使います。明示した文字コードと既存の BOM が食い違う場合は、読み込みエラーとして扱います。`:open` は未保存の文書があると切り替えを止めます。
 - 保存時は元の文字コードと BOM、または `:save` で指定された設定を使用します。保存先と同じディレクトリに一時ファイルを書き出し、書き込み完了後に保存先へ移動または置換します。成功後に文書のパス、文字コード、保存済みリビジョンを更新します。
 - 日本語と英語の表示文言は [Resources](ZoppaPromptEditor/Resources/) にあります。現在の UI カルチャで日本語のリソースを取得できない場合は英語へフォールバックします。`--help` と `:help` は操作説明の本文を共有します。
 
