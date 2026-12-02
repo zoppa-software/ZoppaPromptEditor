@@ -98,11 +98,16 @@ Friend NotInheritable Class Document
         Return Utf8Text.StrictUtf8.GetString(lines(row).Content)
     End Function
 
-    Public Shared Function Open(path As String, Optional encoding As Encoding = Nothing,
+    Public Shared Function Open(path As String,
+                                Optional encoding As Encoding = Nothing,
                                 Optional allowNew As Boolean = True) As Document
+        '
         Dim noPreamble = Array.Empty(Of Byte)()
-        If path Is Nothing Then Return New Document(Nothing, noPreamble, noPreamble, Utf8Text.StrictUtf8)
+        If path Is Nothing Then
+            Return New Document(Nothing, noPreamble, noPreamble, Utf8Text.StrictUtf8)
+        End If
 
+        '
         path = IO.Path.GetFullPath(path)
         Dim bytes As Byte()
         Try
@@ -112,6 +117,7 @@ Friend NotInheritable Class Document
             Return New Document(path, noPreamble, newEncoding.GetPreamble(), newEncoding)
         End Try
 
+        '
         For Each candidate In BomEncodings
             Dim signature = candidate.GetPreamble()
             If bytes.Take(signature.Length).SequenceEqual(signature) Then
