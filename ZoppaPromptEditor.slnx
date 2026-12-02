@@ -4,6 +4,11 @@
     <File Path="LICENSE" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/ソリューション項目/design_sub/">
+    <File Path="design_sub/models_report.md" />
+    <File Path="design_sub/viewmodels_report.md" />
+    <File Path="design_sub/views_report.md" />
+  </Folder>
   <Project Path="ZoppaPromptEditor.Tests/ZoppaPromptEditor.Tests.vbproj" />
   <Project Path="ZoppaPromptEditor/ZoppaPromptEditor.vbproj" />
 </Solution>

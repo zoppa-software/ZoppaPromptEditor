@@ -4,48 +4,61 @@ Imports System.Text
 Imports System.Threading
 Imports System.Windows.Forms
 
+''' <summary>キーとマウスの操作を文書の編集や表示状態の更新に変換する。</summary>
 Friend NotInheritable Class EditorInput
+    ''' <summary>現在編集中の文書。</summary>
     Private document As Document
+    ''' <summary>コマンドの解析と実行を担当するオブジェクト。</summary>
     Private ReadOnly commands As New EditorCommands()
+    ''' <summary>クリップボードへ選択文字列を書き込む処理。</summary>
     Private ReadOnly writeClipboard As Action(Of String)
+    ''' <summary>クリップボードから貼り付ける文字列を取得する処理。</summary>
     Private ReadOnly readClipboard As Func(Of String)
+    ''' <summary>カーソルのゼロ始まりの行番号。</summary>
     Private row As Integer
+    ''' <summary>カーソルの行内 UTF-8 バイトオフセット。</summary>
     Private byteOffset As Integer
+    ''' <summary>縦移動で維持する表示列。横移動や編集で解除する。</summary>
     Private preferredCell As Integer?
+    ''' <summary>コマンド入力中の文字列。Nothing の場合は本文を編集中。</summary>
     Private command As String
+    ''' <summary>画面の最下行に表示するメッセージ。</summary>
     Private message As String
+    ''' <summary>下位サロゲートを受け取るまで保持する上位サロゲート。</summary>
     Private highSurrogate As Char?
+    ''' <summary>編集ループを続けるかどうか。</summary>
     Private running As Boolean = True
+    ''' <summary>表示中のヘルプ。閉じている場合は Nothing。</summary>
     Private help As EditorHelp
+    ''' <summary>現在の検索とその強調範囲。</summary>
     Private highlights As EditorSearch
+    ''' <summary>選択を開始した文書内の位置。</summary>
     Private selectionAnchor As (Row As Integer, ByteOffset As Integer)?
+    ''' <summary>行番号欄を表示するかどうか。</summary>
     Private showLineNumbers As Boolean = True
 
-    Public Sub New(document As Document, Optional writeClipboard As Action(Of String) = Nothing,
-                   Optional readClipboard As Func(Of String) = Nothing)
-        Me.document = document
-        Me.writeClipboard = If(writeClipboard, Sub(text) Clipboard.SetText(text, TextDataFormat.UnicodeText))
-        Me.readClipboard = If(readClipboard, Function() Clipboard.GetText(TextDataFormat.UnicodeText))
-    End Sub
-
+    ''' <summary>現在の編集対象を返す。</summary>
     Public ReadOnly Property ActiveDocument As Document
         Get
             Return document
         End Get
     End Property
 
+    ''' <summary>行番号欄を表示するかどうかを返す。</summary>
     Public ReadOnly Property LineNumbersVisible As Boolean
         Get
             Return showLineNumbers
         End Get
     End Property
 
+    ''' <summary>カーソルのゼロ始まりの行番号と行内 UTF-8 バイト位置を返す。</summary>
     Public ReadOnly Property Cursor As (Row As Integer, ByteOffset As Integer)
         Get
             Return (row, byteOffset)
         End Get
     End Property
 
+    ''' <summary>選択の両端を文書順に返す。開始位置を含み、終了位置を含まない。選択がなければ Nothing。</summary>
     Public ReadOnly Property SelectedRange As (StartRow As Integer, StartOffset As Integer, EndRow As Integer, EndOffset As Integer)?
         Get
             If Not selectionAnchor.HasValue Then Return Nothing
@@ -58,55 +71,70 @@ Friend NotInheritable Class EditorInput
         End Get
     End Property
 
+    ''' <summary>コマンド入力欄の内容を返す。本文を編集中なら Nothing。</summary>
     Public ReadOnly Property CommandText As String
         Get
             Return command
         End Get
     End Property
 
+    ''' <summary>状態欄に表示するメッセージを返す。</summary>
     Public ReadOnly Property StatusMessage As String
         Get
             Return message
         End Get
     End Property
 
+    ''' <summary>編集ループを続ける場合は True を返す。</summary>
     Public ReadOnly Property IsRunning As Boolean
         Get
             Return running
         End Get
     End Property
 
+    ''' <summary>表示中のヘルプを返す。閉じている場合は Nothing。</summary>
     Public ReadOnly Property ActiveHelp As EditorHelp
         Get
             Return help
         End Get
     End Property
 
+    ''' <summary>現在の検索を返す。検索が設定されていない場合は Nothing。</summary>
     Public ReadOnly Property SearchHighlights As EditorSearch
         Get
             Return highlights
         End Get
     End Property
 
-    ''' <summary>
-    ''' ヘルプ表示中のみ、ヘルプの表示位置を移動する。
-    ''' </summary>
+    ''' <summary>文書を編集対象とし、クリップボードの入出力を初期化する。</summary>
+    ''' <param name="document">編集対象の文書。</param>
+    ''' <param name="writeClipboard">書き込み処理。省略時は Windows のクリップボードを使う。</param>
+    ''' <param name="readClipboard">読み取り処理。省略時は Windows のクリップボードを使う。</param>
+    Public Sub New(document As Document, Optional writeClipboard As Action(Of String) = Nothing,
+                   Optional readClipboard As Func(Of String) = Nothing)
+        Me.document = document
+        Me.writeClipboard = If(writeClipboard, Sub(text) Clipboard.SetText(text, TextDataFormat.UnicodeText))
+        Me.readClipboard = If(readClipboard, Function() Clipboard.GetText(TextDataFormat.UnicodeText))
+    End Sub
+
+    ''' <summary>ヘルプ表示中のみ、ヘルプの表示位置を移動する。</summary>
+    ''' <param name="lines">移動する表示行数。負の値は上方向。</param>
     Public Sub ScrollHelp(lines As Integer)
         If help IsNot Nothing Then help.Scroll(lines)
     End Sub
 
-    ''' <summary>
-    ''' 列位置を保ったまま、指定行へカーソルを移動する。行番号は文書内に丸める。
-    ''' </summary>
+    ''' <summary>列位置を保ったまま、指定行へカーソルを移動する。行番号は文書内に丸める。</summary>
+    ''' <param name="target">移動先のゼロ始まりの行番号。</param>
     Public Sub MoveToRow(target As Integer)
         preferredCell = If(preferredCell, Utf8Text.CellAtOffset(document(row), byteOffset))
         row = Clamp(target, 0, document.Count - 1)
         byteOffset = Utf8Text.OffsetAtCell(document(row), preferredCell.Value)
     End Sub
 
-    ''' <summary>
-    ''' マウスの左ボタンによる選択。begin が True なら押下位置から選択を始め、False ならドラッグで選択の終点を動かす。
-    ''' </summary>
+    ''' <summary>マウスの左ボタンによる選択。begin が True なら押下位置から選択を始め、False ならドラッグで選択の終点を動かす。</summary>
+    ''' <param name="targetRow">画面座標から変換済みの行番号。</param>
+    ''' <param name="targetOffset">対象行内の UTF-8 バイトオフセット。</param>
+    ''' <param name="begin">選択の開始操作なら True。</param>
     Public Sub SelectTo(targetRow As Integer, targetOffset As Integer, begin As Boolean)
         If begin Then
             MoveCursor((targetRow, targetOffset))
@@ -118,6 +146,9 @@ Friend NotInheritable Class EditorInput
         End If
     End Sub
 
+    ''' <summary>ヘルプ、コマンド欄、本文の状態に応じてキー入力を処理する。</summary>
+    ''' <param name="key">コンソールのキー入力。</param>
+    ''' <param name="pageHeight">本文の表示行数。ページ移動の距離に使う。</param>
     Public Sub Handle(key As ConsoleKeyInfo, pageHeight As Integer)
         If help IsNot Nothing Then
             Select Case key.Key
@@ -152,14 +183,14 @@ Friend NotInheritable Class EditorInput
 
         If command IsNot Nothing Then
             Select Case key.Key
-                Case ConsoleKey.Escape
-                    command = Nothing
                 Case ConsoleKey.Enter
                     Dim entered = command
                     command = Nothing
                     Execute(entered)
                 Case ConsoleKey.Backspace
-                    If command.Length > 0 Then
+                    If command.Length = 0 Then
+                        command = Nothing
+                    Else
                         command = command.Substring(0, PreviousBoundary(command, command.Length))
                     End If
                 Case Else
@@ -303,6 +334,7 @@ Friend NotInheritable Class EditorInput
         End Select
     End Sub
 
+    ''' <summary>選択範囲または隣接する文字要素を削除する。行端では隣の行と結合する。</summary>
     Private Sub DeleteText(backward As Boolean)
         If RemoveSelection() Then Return
 
@@ -324,11 +356,14 @@ Friend NotInheritable Class EditorInput
         End If
     End Sub
 
+    ''' <summary>選択範囲を置き換えるか、カーソル位置に文字列を挿入する。</summary>
     Private Sub Insert(text As String)
         RemoveSelection()
         byteOffset += document.Insert(row, byteOffset, text)
     End Sub
 
+    ''' <summary>選択範囲を削除し、カーソルを範囲の先頭に置く。</summary>
+    ''' <returns>範囲を削除した場合は True。</returns>
     Private Function RemoveSelection() As Boolean
         Dim range = SelectedRange
         selectionAnchor = Nothing
@@ -341,12 +376,15 @@ Friend NotInheritable Class EditorInput
         Return True
     End Function
 
+    ''' <summary>選択範囲をコピーできた場合に本文から削除する。</summary>
     Private Sub CutSelection()
         If Not CopySelection() Then Return
 
         ApplyEdit(Sub() RemoveSelection())
     End Sub
 
+    ''' <summary>選択した本文を元の改行コードとともにクリップボードへコピーする。</summary>
+    ''' <returns>書き込みに成功した場合は True。</returns>
     Private Function CopySelection() As Boolean
         Dim range = SelectedRange
         If Not range.HasValue Then Return False
@@ -367,6 +405,7 @@ Friend NotInheritable Class EditorInput
         Return True
     End Function
 
+    ''' <summary>クリップボードの文字列を本文に挿入するか、改行を空白に置き換えてコマンド欄へ追記する。</summary>
     Private Sub PasteClipboard()
         Dim text As String
         Try
@@ -398,6 +437,9 @@ Friend NotInheritable Class EditorInput
         End Try
     End Sub
 
+    ''' <summary>処理を一つの編集として実行し、確定前にカーソルを文字境界へ補正する。</summary>
+    ''' <param name="action">文書とカーソルを更新する処理。</param>
+    ''' <param name="mergeable">条件を満たす直前の編集と結合できる場合は True。</param>
     Private Sub ApplyEdit(action As Action, Optional mergeable As Boolean = False)
         document.BeginEdit(Cursor, mergeable)
         Try
@@ -411,19 +453,23 @@ Friend NotInheritable Class EditorInput
         End Try
     End Sub
 
+    ''' <summary>Undo または Redo が返した位置にカーソルを戻す。</summary>
     Private Sub RestoreEditPosition(target As (Row As Integer, ByteOffset As Integer)?)
         If Not target.HasValue Then Return
         MoveCursor(target.Value)
     End Sub
 
+    ''' <summary>指定された UTF-16 インデックスより前の文字要素の開始位置を求める。</summary>
     Private Shared Function PreviousBoundary(text As String, index As Integer) As Integer
         Return StringInfo.ParseCombiningCharacters(text).LastOrDefault(Function(start) start < index)
     End Function
 
+    ''' <summary>値を指定された最小値と最大値の間に収める。</summary>
     Private Shared Function Clamp(value As Integer, min As Integer, max As Integer) As Integer
         Return Math.Min(Math.Max(value, min), max)
     End Function
 
+    ''' <summary>コマンドを実行し、結果に応じて文書、表示、終了状態を更新する。</summary>
     Private Sub Execute(entered As String)
         Dim result = commands.Execute(entered, document)
         message = result.Message
@@ -443,6 +489,7 @@ Friend NotInheritable Class EditorInput
         End If
     End Sub
 
+    ''' <summary>文書内の一致を一括置換し、変更した位置と件数を表示に反映する。</summary>
     Private Sub ReplaceText(source As String, replacement As String)
         Dim result = document.ReplaceAll(source, replacement)
         If result.FirstChange.HasValue Then
@@ -456,6 +503,7 @@ Friend NotInheritable Class EditorInput
                      EditorResources.FormatText(EditorMessage.ReplaceResult, result.Count))
     End Sub
 
+    ''' <summary>検索を開始し、最初の移動先と一致件数を反映する。検索語が空ならコマンド欄を開く。</summary>
     Private Sub RunSearch(query As String)
         If query.Length = 0 Then
             command = "search "
@@ -469,14 +517,14 @@ Friend NotInheritable Class EditorInput
                      EditorResources.FormatText(EditorMessage.SearchResults, result.Count))
     End Sub
 
-    ''' <summary>
-    ''' 検索結果の次(または前)の一致へカーソルを移す。検索していないときは何もしない。
-    ''' </summary>
+    ''' <summary>検索結果の次(または前)の一致へカーソルを移す。検索していないときは何もしない。</summary>
+    ''' <param name="backward">前の一致を探す場合は True。</param>
     Private Sub MoveToAdjacentMatch(backward As Boolean)
         Dim target = highlights?.FindAdjacent(Cursor, backward)
         If target.HasValue Then MoveCursor(target.Value)
     End Sub
 
+    ''' <summary>指定された文書内の位置へ移動し、選択と縦移動の基準列を解除する。</summary>
     Private Sub MoveCursor(target As (Row As Integer, ByteOffset As Integer))
         row = target.Row
         byteOffset = target.ByteOffset

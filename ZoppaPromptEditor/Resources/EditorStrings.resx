@@ -76,6 +76,7 @@ Selection
 
 Commands
   Press Esc, type a command after the colon, then press Enter.
+  To cancel, press Backspace when there is no text after the colon.
   :save [encoding] [file]  Save the document
   :sq [encoding] [file]    Save and quit
   :q            Quit if there are no unsaved changes

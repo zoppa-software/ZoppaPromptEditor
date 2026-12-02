@@ -2,26 +2,45 @@ Imports System.Globalization
 Imports System.IO
 Imports System.Threading
 
+''' <summary>コンソールの入力ループを実行し、編集中の文書と状態を画面に描画する。</summary>
 Friend NotInheritable Class Editor
-    Private ReadOnly keyboard As EditorInput
-    Private ReadOnly colors As EditorColors
-    Private topRow As Integer
-    Private leftCell As Integer
-    Private gutterWidth As Integer
-    Private dragging As Boolean
-    Private dragScreenX As Integer
-    Private dragScreenY As Integer
-    ' ドラッグが本文の上(-1)または下(1)の外にあるときの、表示位置を動かす向き。本文内なら0。
-    Private autoScrollStep As Integer
-    Private lastAutoScroll As Long
-    Private ReadOnly clock As System.Diagnostics.Stopwatch = System.Diagnostics.Stopwatch.StartNew()
+    ''' <summary>ドラッグによる自動スクロールの間隔。単位はミリ秒。</summary>
     Private Const AutoScrollIntervalMs As Long = 80
 
+    ''' <summary>入力を処理し、文書とカーソルの状態を保持する。</summary>
+    Private ReadOnly keyboard As EditorInput
+
+    ''' <summary>描画で使う配色。</summary>
+    Private ReadOnly colors As EditorColors
+
+    ''' <summary>本文の先頭に表示するゼロ始まりの文書行番号。</summary>
+    Private topRow As Integer
+    ''' <summary>本文の左端に表示する行内セル位置。</summary>
+    Private leftCell As Integer
+    ''' <summary>行番号欄の幅。単位は表示セル。</summary>
+    Private gutterWidth As Integer
+    ''' <summary>左ボタンのドラッグで範囲を選択しているかどうか。</summary>
+    Private dragging As Boolean
+    ''' <summary>最後に受け取ったドラッグ位置のコンソールバッファ列。</summary>
+    Private dragScreenX As Integer
+    ''' <summary>最後に受け取ったドラッグ位置のコンソールバッファ行。</summary>
+    Private dragScreenY As Integer
+    ' ドラッグが本文の上(-1)または下(1)の外にあるときの、表示位置を動かす向き。本文内なら0。
+    ''' <summary>本文の外でドラッグしたときのスクロール方向。</summary>
+    Private autoScrollStep As Integer
+    ''' <summary>最後に自動スクロールした時点の経過ミリ秒。</summary>
+    Private lastAutoScroll As Long
+    ''' <summary>自動スクロールの経過時間を計測する時計。</summary>
+    Private ReadOnly clock As System.Diagnostics.Stopwatch = System.Diagnostics.Stopwatch.StartNew()
+    ''' <summary>初期文書と配色を設定する。</summary>
+    ''' <param name="document">最初に編集する文書。</param>
+    ''' <param name="colors">描画に使う配色。</param>
     Public Sub New(document As Document, colors As EditorColors)
         keyboard = New EditorInput(document)
         Me.colors = colors
     End Sub
 
+    ''' <summary>描画とキー・マウス入力の処理を、編集終了まで繰り返す。</summary>
     Public Sub Run()
         Using input As New ConsoleInputReader(), renderer As New ConsoleRenderer(colors)
             While keyboard.IsRunning
@@ -47,9 +66,11 @@ Friend NotInheritable Class Editor
         End Using
     End Sub
 
-    ''' <summary>
-    ''' 左ボタンの押下とドラッグで範囲を選択する。画面座標を、描画時の表示位置とガター幅から文書の行と桁に変換する。
-    ''' </summary>
+    ''' <summary>左ボタンの押下とドラッグで範囲を選択する。画面座標を、描画時の表示位置とガター幅から文書の行と桁に変換する。</summary>
+    ''' <param name="action">左ボタン操作の種別。</param>
+    ''' <param name="screenX">コンソールバッファ上の列。</param>
+    ''' <param name="screenY">コンソールバッファ上の行。</param>
+    ''' <param name="view">現在のウィンドウの原点と寸法。</param>
     Private Sub MouseSelect(action As ConsoleInputReader.MouseAction, screenX As Integer, screenY As Integer,
                             view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer))
         If keyboard.ActiveHelp IsNot Nothing OrElse keyboard.CommandText IsNot Nothing Then
@@ -78,9 +99,9 @@ Friend NotInheritable Class Editor
         End Select
     End Sub
 
-    ''' <summary>
-    ''' ドラッグ中の画面座標を文書の行と桁に変換して選択する。本文の外にある間は、その方向を自動スクロールの向きとして記録する。
-    ''' </summary>
+    ''' <summary>ドラッグ中の画面座標を文書の行と桁に変換して選択する。本文の外にある間は、その方向を自動スクロールの向きとして記録する。</summary>
+    ''' <param name="view">現在のウィンドウの原点と寸法。</param>
+    ''' <param name="begin">選択範囲の開始操作なら True。</param>
     Private Sub SelectDragPoint(view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer), begin As Boolean)
         Dim bodyHeight = view.Height - 1
         If bodyHeight < 1 Then
@@ -106,13 +127,12 @@ Friend NotInheritable Class Editor
         keyboard.SelectTo(documentRow, offset, begin)
     End Sub
 
+    ''' <summary>ドラッグ中の自動スクロールを実行する時刻に達したかどうかを返す。</summary>
     Private Function AutoScrollDue() As Boolean
         Return autoScrollStep <> 0 AndAlso clock.ElapsedMilliseconds - lastAutoScroll >= AutoScrollIntervalMs
     End Function
 
-    ''' <summary>
-    ''' ドラッグが本文の外にある間、一定間隔で表示位置を1行動かし、選択を端まで広げる。
-    ''' </summary>
+    ''' <summary>ドラッグが本文の外にある間、一定間隔で表示位置を1行動かし、選択を端まで広げる。</summary>
     Private Sub AutoScrollDrag()
         lastAutoScroll = clock.ElapsedMilliseconds
         Dim view = ReadWindow()
@@ -120,14 +140,15 @@ Friend NotInheritable Class Editor
         SelectDragPoint(view, begin:=False)
     End Sub
 
+    ''' <summary>ドラッグによる選択と自動スクロールを終了する。</summary>
     Private Sub StopDrag()
         dragging = False
         autoScrollStep = 0
     End Sub
 
-    ''' <summary>
-    ''' ホイールで表示位置を動かす。カーソルが画面外に出た場合だけ、画面内の最も近い行へ寄せる。
-    ''' </summary>
+    ''' <summary>ホイールで表示位置を動かす。カーソルが画面外に出た場合だけ、画面内の最も近い行へ寄せる。</summary>
+    ''' <param name="lines">移動する行数。負の値は上方向。</param>
+    ''' <param name="bodyHeight">本文を表示できる行数。</param>
     Private Sub ScrollView(lines As Integer, bodyHeight As Integer)
         If keyboard.ActiveHelp IsNot Nothing Then
             keyboard.ScrollHelp(lines)
@@ -147,10 +168,14 @@ Friend NotInheritable Class Editor
         End If
     End Sub
 
+    ''' <summary>コンソールバッファ内のウィンドウ原点と、現在のウィンドウの寸法を取得する。</summary>
     Private Shared Function ReadWindow() As (Left As Integer, Top As Integer, Width As Integer, Height As Integer)
         Return (Console.WindowLeft, Console.WindowTop, Console.WindowWidth, Console.WindowHeight)
     End Function
 
+    ''' <summary>現在の状態に応じて本文、ヘルプ、最下行を描画する。</summary>
+    ''' <param name="view">描画対象ウィンドウの原点と寸法。</param>
+    ''' <param name="renderer">行とカーソルを出力する描画器。</param>
     Private Sub Draw(view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer), renderer As ConsoleRenderer)
         Dim width = view.Width - 1
         Dim bodyHeight = view.Height - 1
@@ -224,9 +249,10 @@ Friend NotInheritable Class Editor
         renderer.EndFrame(If(bodyHeight > 0, gutterWidth + cursorCell - leftCell, 0), If(bodyHeight > 0, row - topRow, 0))
     End Sub
 
-    ''' <summary>
-    ''' 表示範囲の前後 EditorSearch.PrefetchMargin 行の行の内容（配列）を返す。
-    ''' </summary>
+    ''' <summary>表示範囲の前後 EditorSearch.PrefetchMargin 行の行の内容（配列）を返す。</summary>
+    ''' <param name="document">表示中の文書。</param>
+    ''' <param name="firstVisible">表示する最初の文書行。</param>
+    ''' <param name="lastVisible">表示する最後の文書行。</param>
     Private Shared Iterator Function LinesAround(document As Document, firstVisible As Integer, lastVisible As Integer) As IEnumerable(Of Byte())
         Dim first = Math.Max(0, firstVisible - EditorSearch.PrefetchMargin)
         Dim last = Math.Min(document.Count - 1, lastVisible + EditorSearch.PrefetchMargin)
@@ -235,6 +261,11 @@ Friend NotInheritable Class Editor
         Next
     End Function
 
+    ''' <summary>指定した行と選択範囲が重なる部分を表示セルの区間に変換する。</summary>
+    ''' <param name="document">選択対象の文書。</param>
+    ''' <param name="row">ゼロ始まりの文書行番号。</param>
+    ''' <param name="selection">選択範囲の両端。オフセットは行内 UTF-8 バイト位置。</param>
+    ''' <returns>開始を含み終了を含まないセル区間。対象行が選択外なら Nothing。</returns>
     Private Shared Function SelectionCells(document As Document, row As Integer,
                                            selection As (StartRow As Integer, StartOffset As Integer, EndRow As Integer, EndOffset As Integer)
                                            ) As IEnumerable(Of (Start As Integer, [End] As Integer))
