@@ -568,27 +568,90 @@ Public Class EditorInputTests
             Dim buffer = Document.Open(path)
             Dim keyboard As New EditorInput(buffer)
             keyboard.Handle(Key(ConsoleKey.A, "日"c), 5)
+            keyboard.Handle(Key(ConsoleKey.Spacebar, " "c), 5)
             keyboard.Handle(Key(ConsoleKey.A, "本"c), 5)
             buffer.Save(path)
 
             keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
-            Assert.Equal("日", buffer.GetDisplayText(0))
-            Assert.Equal((0, 3), keyboard.Cursor)
+            Assert.Equal("日 ", buffer.GetDisplayText(0))
+            Assert.Equal((0, 4), keyboard.Cursor)
             Assert.True(buffer.Dirty)
             keyboard.Handle(Key(ConsoleKey.Y, control:=True), 5)
-            Assert.Equal("日本", buffer.GetDisplayText(0))
-            Assert.Equal((0, 6), keyboard.Cursor)
+            Assert.Equal("日 本", buffer.GetDisplayText(0))
+            Assert.Equal((0, 7), keyboard.Cursor)
             Assert.False(buffer.Dirty)
 
             keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
             keyboard.Handle(Key(ConsoleKey.A, "光"c), 5)
             keyboard.Handle(Key(ConsoleKey.Y, control:=True), 5)
-            Assert.Equal("日光", buffer.GetDisplayText(0))
+            Assert.Equal("日 光", buffer.GetDisplayText(0))
             Assert.True(buffer.Dirty)
-            Assert.Equal("日本", IO.File.ReadAllText(path))
+            Assert.Equal("日 本", IO.File.ReadAllText(path))
         Finally
             IO.File.Delete(path)
         End Try
+    End Sub
+
+    <Fact>
+    Public Sub TypedCharactersUndoAsOneUntilWhitespaceOrDeletion()
+        Dim buffer = Document.Open(Nothing)
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.A, "a"c), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "b"c), 5)
+        keyboard.Handle(Key(ConsoleKey.Spacebar, " "c), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "c"c), 5)
+        keyboard.Handle(Key(ConsoleKey.Backspace), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "d"c), 5)
+
+        ' 履歴は [ab] [空白] [c] [削除] [d] に分かれる。
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("ab ", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("ab c", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("ab ", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("ab", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("", buffer.GetDisplayText(0))
+    End Sub
+
+    <Fact>
+    Public Sub ArrowKeyBreaksTypedCharacterUndoGroup()
+        Dim buffer = Document.Open(Nothing)
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.A, "a"c), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "b"c), 5)
+        keyboard.Handle(Key(ConsoleKey.LeftArrow), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "c"c), 5)
+        Assert.Equal("acb", buffer.GetDisplayText(0))
+
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("ab", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("", buffer.GetDisplayText(0))
+    End Sub
+
+    <Fact>
+    Public Sub NavigationKeysBreakTypedCharacterUndoGroup()
+        Dim buffer = Document.Open(Nothing)
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.A, "a"c), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "b"c), 5)
+        keyboard.Handle(Key(ConsoleKey.Home), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "c"c), 5)
+        Assert.Equal("cab", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.End), 5)
+        keyboard.Handle(Key(ConsoleKey.A, "d"c), 5)
+        Assert.Equal("cabd", buffer.GetDisplayText(0))
+
+        ' 履歴は [ab] [c] [d] に分かれる。
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("cab", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("ab", buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal("", buffer.GetDisplayText(0))
     End Sub
 
     <Fact>
