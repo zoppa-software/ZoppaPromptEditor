@@ -44,6 +44,18 @@ Public Class ReplaceCommandTests
         Assert.Equal(0L, buffer.ReplaceAll("missing", "new").Count)
     End Sub
 
+    <Fact>
+    Public Sub SearchCountMatchesReplaceCountWithoutOverlap()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "aaaa aaa")
+        buffer.Split(0, buffer(0).Count)
+        buffer.Insert(1, 0, "aa")
+
+        Dim search As New EditorSearch(buffer, "aa")
+        Assert.Equal(4L, search.Find((0, 0)).Count)
+        Assert.Equal(4L, buffer.ReplaceAll("aa", "x").Count)
+    End Sub
+
     <Theory>
     <InlineData("replace old")>
     <InlineData("replace old new extra")>

@@ -28,7 +28,7 @@ Public Class Utf8TextTests
         Dim bytes = Encoding.UTF8.GetBytes(String.Concat(Enumerable.Repeat(unit, 200)))
         Dim shortLine = Encoding.UTF8.GetBytes("短い行")
 
-        Utf8Text.PrefetchCheckpoints({bytes, shortLine})
+        Utf8Text.PrefetchCheckpoints({CType(bytes, IReadOnlyList(Of Byte)), shortLine})
         For offset = 0 To bytes.Length
             Assert.Equal(ReferenceCell(bytes, offset), Utf8Text.CellAtOffset(bytes, offset))
             Assert.Equal(ReferenceNext(bytes, offset), Utf8Text.NextBoundary(bytes, offset))
