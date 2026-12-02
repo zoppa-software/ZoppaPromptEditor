@@ -17,8 +17,7 @@ Friend NotInheritable Class EditorSearch
     ' 参照比較のため、Dictionary は既定の比較子（Array は参照で比較される）で使う。
     ''' <summary>キャッシュの参照・更新と先読み要求の切り替えを保護するロック。</summary>
     Private ReadOnly cacheLock As New Object()
-    ''' <summary>行の内容（byte[]）の参照をキーに、ハイライトするセルの範囲を保持する。</summary>
-    Private ReadOnly cache As New Dictionary(Of Byte(), (Start As Integer, [End] As Integer)())()
+    Private ReadOnly cache As New Dictionary(Of IReadOnlyList(Of Byte), (Start As Integer, [End] As Integer)())()
     ''' <summary>現在の先読み要求を取り消すためのトークンの発行元。</summary>
     Private prefetchCancel As CancellationTokenSource
 
@@ -129,14 +128,13 @@ Friend NotInheritable Class EditorSearch
             Return
         End If
 
-        ' ワーカーに渡す行の配列を UI スレッドで集める。
-        Dim window As New HashSet(Of Byte())()
+        Dim window As New HashSet(Of IReadOnlyList(Of Byte))()
         For row = firstRow To lastRow
-            window.Add(CType(document(row), Byte()))
+            window.Add(document(row))
         Next
 
+        Dim missing As New List(Of IReadOnlyList(Of Byte))()
         ' キャッシュの整理と先読み要求の切り替えを同じロック内で行う。
-        Dim missing As New List(Of Byte())()
         Dim token As CancellationToken
         SyncLock cacheLock
             ' 窓から外れた行の結果は捨てる。
@@ -167,7 +165,7 @@ Friend NotInheritable Class EditorSearch
     ''' バックグラウンドで各行のハイライトを計算し、取り消されていなければ結果を保存する。
     ''' document には触れない。読むのは変更されない配列と、変更されない pattern だけ。
     ''' </summary>
-    Private Sub ScanInBackground(lines As List(Of Byte()), token As CancellationToken)
+    Private Sub ScanInBackground(lines As List(Of IReadOnlyList(Of Byte)), token As CancellationToken)
         For Each line In lines
             ' 取り消し済みの要求では次の行の計算を始めない。
             If token.IsCancellationRequested Then
@@ -189,15 +187,10 @@ Friend NotInheritable Class EditorSearch
 
     ''' <summary>行のハイライトするセルの範囲を返す。先読みの結果があればそれを使い、なければ同期で計算する。</summary>
     Private Function CellsFor(line As IReadOnlyList(Of Byte)) As (Start As Integer, [End] As Integer)()
-        ' キャッシュは行のバイト配列そのものをキーにする。
-        Dim bytes = TryCast(line, Byte())
-        If bytes IsNot Nothing Then
-            ' バックグラウンドで更新される辞書の参照をロックで保護する。
-            SyncLock cacheLock
-                Dim cached As (Start As Integer, [End] As Integer)() = Nothing
-                If cache.TryGetValue(bytes, cached) Then Return cached
-            End SyncLock
-        End If
+        SyncLock cacheLock
+            Dim cached As (Start As Integer, [End] As Integer)() = Nothing
+            If cache.TryGetValue(line, cached) Then Return cached
+        End SyncLock
         Return ComputeCells(line)
     End Function
 
@@ -246,12 +239,11 @@ Friend NotInheritable Class EditorSearch
         Return CellsFor(document(row))
     End Function
 
-    ''' <summary>指定行の一致を、重複する範囲も含めて開始位置順に取得する。</summary>
-    ''' <param name="line">行末コードを除いた本文の UTF-8 バイト列。</param>
-    ''' <returns>開始位置を含み、終了位置を含まない UTF-8 バイト範囲の配列。</returns>
+    ''' <summary>
+    ''' 行の一致を重ならないものとして数える。置換（Document.ReplaceAll）と同じ件数になるようにする。
+    ''' </summary>
     Private Function ScanLine(line As IReadOnlyList(Of Byte)) As (Start As Integer, [End] As Integer)()
-        ' たとえば「aaa」から「aa」を検索すると、開始位置が 0 と 1 の両方の一致を返す。
-        Return pattern.FindMatches(line, allowOverlap:=True).ToArray()
+        Return pattern.FindMatches(line, allowOverlap:=False).ToArray()
     End Function
 
 End Class

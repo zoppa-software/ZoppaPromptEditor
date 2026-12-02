@@ -16,8 +16,10 @@ Friend Module Utf8Text
     ''' <summary>チェックポイントを置く間隔（バイト）。</summary>
     Private Const CheckpointInterval As Integer = 256
 
-    ''' <summary>行の配列ごとのチェックポイント。行が編集されると配列が作り直されるため、古い記録は自動的に使われなくなる。</summary>
-    Private ReadOnly checkpointCache As New ConditionalWeakTable(Of Byte(), Checkpoints)()
+    ''' <summary>
+    ''' 行の配列ごとのチェックポイント。行が編集されると配列が作り直されるため、古い記録は自動的に使われなくなる。
+    ''' </summary>
+    Private ReadOnly checkpointCache As New ConditionalWeakTable(Of IReadOnlyList(Of Byte), Checkpoints)()
 
     ''' <summary>チェックポイントの先読みの取り消しに使う。</summary>
     Private ReadOnly prefetchLock As New Object()
@@ -91,9 +93,8 @@ Friend Module Utf8Text
 
     ''' <summary>行の配列に対応するチェックポイントを返す。短い行や配列でない場合は Nothing。</summary>
     Private Function CheckpointsFor(bytes As IReadOnlyList(Of Byte)) As Checkpoints
-        Dim array = TryCast(bytes, Byte())
-        If array Is Nothing OrElse array.Length < IndexThreshold Then Return Nothing
-        Return checkpointCache.GetValue(array, AddressOf BuildCheckpoints)
+        If bytes.Count < IndexThreshold Then Return Nothing
+        Return checkpointCache.GetValue(bytes, AddressOf BuildCheckpoints)
     End Function
 
     ''' <summary>
@@ -135,8 +136,10 @@ Friend Module Utf8Text
         Return result
     End Function
 
-    ''' <summary>長い行を先頭から走査し、CheckpointInterval バイトごとに文字の先頭を記録する。</summary>
-    Private Function BuildCheckpoints(bytes As Byte()) As Checkpoints
+    ''' <summary>
+    ''' 長い行を先頭から走査し、CheckpointInterval バイトごとに文字の先頭を記録する。
+    ''' </summary>
+    Private Function BuildCheckpoints(bytes As IReadOnlyList(Of Byte)) As Checkpoints
         Dim offsets As New List(Of Integer)()
         Dim cells As New List(Of Integer)()
         Dim cell = 0
@@ -159,12 +162,11 @@ Friend Module Utf8Text
     ''' 指定した行の内容（配列）について、長い行のチェックポイントをバックグラウンドで作って保持する。
     ''' 配列は変更されないため、ワーカーは UI スレッドの状態に触れない。新しい呼び出しは未完了の作成を取り消す。
     ''' </summary>
-    Friend Sub PrefetchCheckpoints(lines As IEnumerable(Of Byte()))
-        Dim missing As New List(Of Byte())()
-
+    Friend Sub PrefetchCheckpoints(lines As IEnumerable(Of IReadOnlyList(Of Byte)))
+        Dim missing As New List(Of IReadOnlyList(Of Byte))()
         ' 未登録の長い行だけを先読みの対象にする。
         For Each line In lines
-            If line.Length < IndexThreshold Then Continue For
+            If line.Count < IndexThreshold Then Continue For
             Dim unused As Checkpoints = Nothing
             If Not checkpointCache.TryGetValue(line, unused) Then missing.Add(line)
         Next
@@ -189,10 +191,7 @@ Friend Module Utf8Text
         Task.Run(Sub() BuildInBackground(missing, token))
     End Sub
 
-    ''' <summary>バックグラウンドで長い行のチェックポイントを作成する。</summary>
-    ''' <param name="lines">対象の行配列のリスト。</param>
-    ''' <param name="token">キャンセルトークン。</param>
-    Private Sub BuildInBackground(lines As List(Of Byte()), token As CancellationToken)
+    Private Sub BuildInBackground(lines As List(Of IReadOnlyList(Of Byte)), token As CancellationToken)
         For Each line In lines
             ' キャンセルは行の切り替え時に確認する。作成中の行の走査は最後まで行う。
             If token.IsCancellationRequested Then Return
