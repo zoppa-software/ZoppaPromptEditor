@@ -14,7 +14,7 @@ Friend NotInheritable Class EditorSearch
     ' 行が編集されると配列が作り直されるため、古い結果は一致しなくなる。
     ' 参照比較のため、Dictionary は既定の比較子（Array は参照で比較される）で使う。
     Private ReadOnly cacheLock As New Object()
-    Private ReadOnly cache As New Dictionary(Of Byte(), (Start As Integer, [End] As Integer)())()
+    Private ReadOnly cache As New Dictionary(Of IReadOnlyList(Of Byte), (Start As Integer, [End] As Integer)())()
     Private prefetchCancel As CancellationTokenSource
 
     Public Sub New(document As Document, query As String)
@@ -82,12 +82,12 @@ Friend NotInheritable Class EditorSearch
         Dim lastRow = Math.Min(document.Count - 1, lastVisible + PrefetchMargin)
         If firstRow > lastRow Then Return
 
-        Dim window As New HashSet(Of Byte())()
+        Dim window As New HashSet(Of IReadOnlyList(Of Byte))()
         For row = firstRow To lastRow
-            window.Add(CType(document(row), Byte()))
+            window.Add(document(row))
         Next
 
-        Dim missing As New List(Of Byte())()
+        Dim missing As New List(Of IReadOnlyList(Of Byte))()
         Dim token As CancellationToken
         SyncLock cacheLock
             ' 窓から外れた行の結果は捨てる。
@@ -117,7 +117,7 @@ Friend NotInheritable Class EditorSearch
     ''' バックグラウンドで各行のハイライトを計算し、取り消されていなければ結果を保存する。
     ''' document には触れない。読むのは変更されない配列と、変更されない pattern だけ。
     ''' </summary>
-    Private Sub ScanInBackground(lines As List(Of Byte()), token As CancellationToken)
+    Private Sub ScanInBackground(lines As List(Of IReadOnlyList(Of Byte)), token As CancellationToken)
         For Each line In lines
             If token.IsCancellationRequested Then Return
             Dim spans = ComputeCells(line)
@@ -132,13 +132,10 @@ Friend NotInheritable Class EditorSearch
     ''' 行のハイライトするセルの範囲を返す。先読みの結果があればそれを使い、なければ同期で計算する。
     ''' </summary>
     Private Function CellsFor(line As IReadOnlyList(Of Byte)) As (Start As Integer, [End] As Integer)()
-        Dim bytes = TryCast(line, Byte())
-        If bytes IsNot Nothing Then
-            SyncLock cacheLock
-                Dim cached As (Start As Integer, [End] As Integer)()
-                If cache.TryGetValue(bytes, cached) Then Return cached
-            End SyncLock
-        End If
+        SyncLock cacheLock
+            Dim cached As (Start As Integer, [End] As Integer)()
+            If cache.TryGetValue(line, cached) Then Return cached
+        End SyncLock
         Return ComputeCells(line)
     End Function
 
@@ -179,7 +176,10 @@ Friend NotInheritable Class EditorSearch
         Return CellsFor(document(row))
     End Function
 
+    ''' <summary>
+    ''' 行の一致を重ならないものとして数える。置換（Document.ReplaceAll）と同じ件数になるようにする。
+    ''' </summary>
     Private Function ScanLine(line As IReadOnlyList(Of Byte)) As (Start As Integer, [End] As Integer)()
-        Return pattern.FindMatches(line, allowOverlap:=True).ToArray()
+        Return pattern.FindMatches(line, allowOverlap:=False).ToArray()
     End Function
 End Class

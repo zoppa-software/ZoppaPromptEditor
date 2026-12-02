@@ -227,11 +227,11 @@ Friend NotInheritable Class Editor
     ''' <summary>
     ''' 表示範囲の前後 EditorSearch.PrefetchMargin 行の行の内容（配列）を返す。
     ''' </summary>
-    Private Shared Iterator Function LinesAround(document As Document, firstVisible As Integer, lastVisible As Integer) As IEnumerable(Of Byte())
+    Private Shared Iterator Function LinesAround(document As Document, firstVisible As Integer, lastVisible As Integer) As IEnumerable(Of IReadOnlyList(Of Byte))
         Dim first = Math.Max(0, firstVisible - EditorSearch.PrefetchMargin)
         Dim last = Math.Min(document.Count - 1, lastVisible + EditorSearch.PrefetchMargin)
         For row = first To last
-            Yield CType(document(row), Byte())
+            Yield document(row)
         Next
     End Function
 
