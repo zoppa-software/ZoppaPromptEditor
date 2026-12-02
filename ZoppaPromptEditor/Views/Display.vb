@@ -1,7 +1,11 @@
 Imports System.Globalization
 Imports System.Text
 
+''' <summary>文字列の文字要素とコンソールの表示セルを対応付ける。</summary>
 Friend Module Display
+    ''' <summary>文字列全体が占める表示セル数を求める。</summary>
+    ''' <param name="text">測定する文字列。</param>
+    ''' <returns>行頭からの表示幅。単位はセル。</returns>
     Public Function Width(text As String) As Integer
         Dim endCell = 0
         For Each element In Elements(text)
@@ -10,6 +14,10 @@ Friend Module Display
         Return endCell
     End Function
 
+    ''' <summary>指定セルを占める文字要素の位置を返す。</summary>
+    ''' <param name="text">対象の文字列。</param>
+    ''' <param name="cell">行頭からのゼロ始まりのセル位置。</param>
+    ''' <returns>文字要素の先頭の UTF-16 インデックス。末尾以降なら文字列長。</returns>
     Public Function IndexAtCell(text As String, cell As Integer) As Integer
         For Each element In Elements(text)
             If element.Cell + element.Width > cell Then Return element.Index
@@ -17,6 +25,12 @@ Friend Module Display
         Return text.Length
     End Function
 
+    ''' <summary>表示セル範囲を取り出し、タブや途中で切れる文字を見えている幅の空白に置き換える。</summary>
+    ''' <param name="text">切り出し元の文字列。</param>
+    ''' <param name="start">開始セル位置。</param>
+    ''' <param name="width">切り出す最大セル数。</param>
+    ''' <param name="cells">出力した実際のセル数。</param>
+    ''' <returns>描画用に整形した可視部分。</returns>
     Public Function Slice(text As String, start As Integer, width As Integer, ByRef cells As Integer) As String
         Dim result As New StringBuilder()
         cells = 0
@@ -40,6 +54,10 @@ Friend Module Display
         Return result.ToString()
     End Function
 
+    ''' <summary>表示セル幅を基準に、文字要素の境界で文字列を折り返す。</summary>
+    ''' <param name="text">折り返す文字列。</param>
+    ''' <param name="width">折り返しの基準となる表示セル幅。</param>
+    ''' <returns>折り返し後の行を順に列挙する。</returns>
     Public Iterator Function Wrap(text As String, width As Integer) As IEnumerable(Of String)
         Dim start = 0
         Dim startCell = 0
@@ -53,6 +71,7 @@ Friend Module Display
         Yield text.Substring(start)
     End Function
 
+    ''' <summary>文字要素と、その UTF-16 インデックス、セル位置、表示幅を列挙する。</summary>
     Private Iterator Function Elements(text As String) As IEnumerable(Of (Text As String, Index As Integer, Cell As Integer, Width As Integer))
         Dim cell = 0
         Dim enumerator = StringInfo.GetTextElementEnumerator(text)
@@ -65,10 +84,15 @@ Friend Module Display
         End While
     End Function
 
+    ''' <summary>与えられたコードポイントが占める表示セル数を返す。</summary>
+    ''' <param name="scalar">文字要素の先頭の Unicode コードポイント。</param>
+    ''' <param name="cell">行頭からの現在セル位置。タブ幅の計算に使う。</param>
+    ''' <returns>タブなら次の4セル区切りまでの幅。それ以外は1または2セル。</returns>
     Public Function CellWidth(scalar As Integer, cell As Integer) As Integer
         Return If(scalar = 9, 4 - cell Mod 4, If(IsWide(scalar), 2, 1))
     End Function
 
+    ''' <summary>エディタが2セル幅として扱うコードポイントの範囲を判定する。</summary>
     Private Function IsWide(scalar As Integer) As Boolean
         Select Case scalar
             Case &H1100 To &H115F, &H2329 To &H232A, &H2E80 To &HA4CF, &HAC00 To &HD7A3,

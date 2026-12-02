@@ -85,6 +85,30 @@ Public Class EditorInputTests
     End Sub
 
     <Fact>
+    Public Sub BackspaceLeavesCommandModeOnlyWhenThePromptIsAlreadyEmpty()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "本文")
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.End), 5)
+        keyboard.Handle(Key(ConsoleKey.Escape), 5)
+        keyboard.Handle(Key(ConsoleKey.Enter), 5)
+        Assert.Null(keyboard.CommandText)
+        Assert.Equal((0, 6), keyboard.Cursor)
+
+        keyboard.Handle(Key(ConsoleKey.Escape), 5)
+        keyboard.Handle(Key(ConsoleKey.Q, "q"c), 5)
+        keyboard.Handle(Key(ConsoleKey.Escape), 5)
+        Assert.Equal("q", keyboard.CommandText)
+        keyboard.Handle(Key(ConsoleKey.Backspace), 5)
+        Assert.Equal("", keyboard.CommandText)
+        keyboard.Handle(Key(ConsoleKey.Backspace), 5)
+
+        Assert.Null(keyboard.CommandText)
+        Assert.Equal((0, 6), keyboard.Cursor)
+        Assert.Equal("本文", buffer.GetDisplayText(0))
+    End Sub
+
+    <Fact>
     Public Sub SearchStaysInTheEditorAndHighlightsUpdatedText()
         Dim buffer = Document.Open(Nothing)
         buffer.Insert(0, 0, "前 日本")
@@ -97,7 +121,13 @@ Public Class EditorInputTests
             For Each character In "search 日"
                 keyboard.Handle(Key(ConsoleKey.A, character), 5)
             Next
-            keyboard.Handle(Key(If(attempt = 1, ConsoleKey.Escape, ConsoleKey.Enter)), 5)
+            If attempt = 1 Then
+                For press = 1 To "search 日".Length + 1
+                    keyboard.Handle(Key(ConsoleKey.Backspace), 5)
+                Next
+            Else
+                keyboard.Handle(Key(ConsoleKey.Enter), 5)
+            End If
             Assert.Null(keyboard.CommandText)
             If attempt = 1 Then Assert.Equal(original, keyboard.Cursor)
         Next
@@ -400,7 +430,9 @@ Public Class EditorInputTests
             keyboard.Handle(Key(ConsoleKey.S, control:=True), 5)
             Assert.Equal("save ", keyboard.CommandText)
             Assert.Equal("before", IO.File.ReadAllText(path))
-            keyboard.Handle(Key(ConsoleKey.Escape), 5)
+            For press = 1 To "save ".Length + 1
+                keyboard.Handle(Key(ConsoleKey.Backspace), 5)
+            Next
             Assert.Null(keyboard.CommandText)
             Assert.True(buffer.Dirty)
 

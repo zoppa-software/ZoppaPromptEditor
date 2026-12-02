@@ -97,6 +97,40 @@ Public Class DocumentTests
         Assert.Equal("ab", buffer.GetDisplayText(0))
     End Sub
 
+    <Theory>
+    <InlineData(True)>
+    <InlineData(False)>
+    Public Sub OnlySuccessfulSaveBreaksTypingGroup(saveSucceeds As Boolean)
+        Dim filePath = Path.Combine(Path.GetTempPath(), $"zoppa-{Guid.NewGuid():N}.txt")
+        Try
+            Dim buffer = Document.Open(Nothing)
+            buffer.BeginEdit((0, 0), mergeable:=True)
+            buffer.Insert(0, 0, "a")
+            buffer.EndEdit((0, 1))
+
+            If saveSucceeds Then
+                buffer.Save(filePath)
+            Else
+                Assert.Throws(Of DirectoryNotFoundException)(Sub() buffer.Save(Path.Combine(filePath, "missing.txt")))
+            End If
+
+            buffer.BeginEdit((0, 1), mergeable:=True)
+            buffer.Insert(0, 1, "b")
+            buffer.EndEdit((0, 2))
+            Assert.True(buffer.Dirty)
+
+            Assert.Equal((0, If(saveSucceeds, 1, 0)), buffer.Undo().Value)
+            Assert.Equal(If(saveSucceeds, "a", ""), buffer.GetDisplayText(0))
+            Assert.False(buffer.Dirty)
+
+            Assert.Equal((0, 2), buffer.Redo().Value)
+            Assert.Equal("ab", buffer.GetDisplayText(0))
+            Assert.True(buffer.Dirty)
+        Finally
+            File.Delete(filePath)
+        End Try
+    End Sub
+
     <Fact>
     Public Sub NonMergeableEditBreaksTypingGroup()
         Dim buffer = Document.Open(Nothing)

@@ -10,52 +10,32 @@ Imports System.Threading.Tasks
 ''' </summary>
 Friend Module Utf8Text
 
-    ''' <summary>
-    ''' この長さ（バイト）以上の行だけ、文字境界のチェックポイントを作って検索を速くする。
-    ''' </summary>
+    ''' <summary>この長さ（バイト）以上の行だけ、文字境界のチェックポイントを作って検索を速くする。</summary>
     Private Const IndexThreshold As Integer = 1024
 
-    ''' <summary>
-    ''' チェックポイントを置く間隔（バイト）。
-    ''' </summary>
+    ''' <summary>チェックポイントを置く間隔（バイト）。</summary>
     Private Const CheckpointInterval As Integer = 256
-
-    ''' <summary>
-    ''' 長い行の文字境界を間引いて記録したもの。Offsets は昇順、Cells は非減少（セル位置）。
-    ''' </summary>
-    Private NotInheritable Class Checkpoints
-        Public ReadOnly Offsets As Integer()
-        Public ReadOnly Cells As Integer()
-
-        Public Sub New(offsets As Integer(), cells As Integer())
-            Me.Offsets = offsets
-            Me.Cells = cells
-        End Sub
-    End Class
 
     ''' <summary>
     ''' 行の配列ごとのチェックポイント。行が編集されると配列が作り直されるため、古い記録は自動的に使われなくなる。
     ''' </summary>
     Private ReadOnly checkpointCache As New ConditionalWeakTable(Of IReadOnlyList(Of Byte), Checkpoints)()
 
-    ''' <summary>
-    ''' チェックポイントの先読みの取り消しに使う。
-    ''' </summary>
+    ''' <summary>チェックポイントの先読みの取り消しに使う。</summary>
     Private ReadOnly prefetchLock As New Object()
+
+    ''' <summary>前回の先読み要求を取り消すためのトークン。</summary>
     Private prefetchCancel As CancellationTokenSource
 
-    ''' <summary>
-    ''' BOM を出力せず、不正なバイト列で例外を送出する厳格な UTF-8 エンコーディング。
-    ''' </summary>
+    ''' <summary>BOM を出力せず、不正なバイト列で例外を送出する厳格な UTF-8 エンコーディング。</summary>
     Public ReadOnly StrictUtf8 As New UTF8Encoding(False, True)
 
-    ''' <summary>
-    ''' <paramref name="offset"/> より前にある最後の文字境界を返す。境界がなければ 0。
-    ''' </summary>
+    ''' <summary><paramref name="offset"/> より前にある最後の文字境界を返す。境界がなければ 0。</summary>
     ''' <param name="bytes">UTF-8 のバイト列。</param>
     ''' <param name="offset">基準となるバイトオフセット。</param>
     ''' <returns>基準位置より前の文字境界のバイトオフセット。</returns>
     Public Function PreviousBoundary(bytes As IReadOnlyList(Of Byte), offset As Integer) As Integer
+        ' 基準位置がチェックポイントと一致しても、その手前の文字を調べられる位置から走査する。
         Dim checkpoint = CheckpointBeforeOffset(bytes, offset, strict:=True)
         Dim previous = 0
         For Each element In Elements(bytes, checkpoint.Offset)
@@ -65,9 +45,7 @@ Friend Module Utf8Text
         Return previous
     End Function
 
-    ''' <summary>
-    ''' <paramref name="offset"/> より後にある最初の文字境界を返す。境界がなければバイト列の末尾。
-    ''' </summary>
+    ''' <summary><paramref name="offset"/> より後にある最初の文字境界を返す。境界がなければバイト列の末尾。</summary>
     ''' <param name="bytes">UTF-8 のバイト列。</param>
     ''' <param name="offset">基準となるバイトオフセット。</param>
     ''' <returns>基準位置より後の文字境界のバイトオフセット。</returns>
@@ -81,14 +59,13 @@ Friend Module Utf8Text
         Return bytes.Count
     End Function
 
-    ''' <summary>
-    ''' バイトオフセットに対応する表示セル位置（先頭からの表示幅）を返す。
-    ''' </summary>
+    ''' <summary>バイトオフセットに対応する表示セル位置（先頭からの表示幅）を返す。</summary>
     ''' <param name="bytes">UTF-8 のバイト列。</param>
     ''' <param name="offset">バイトオフセット。</param>
     ''' <returns><paramref name="offset"/> より前の文字の表示幅の合計。</returns>
     Public Function CellAtOffset(bytes As IReadOnlyList(Of Byte), offset As Integer) As Integer
         Dim checkpoint = CheckpointBeforeOffset(bytes, offset, strict:=True)
+        ' タブの幅は行頭からの列に依存するため、チェックポイントの累積セル位置を引き継ぐ。
         Dim cell = checkpoint.Cell
         For Each element In Elements(bytes, checkpoint.Offset)
             If element.Offset >= offset Then Exit For
@@ -97,9 +74,7 @@ Friend Module Utf8Text
         Return cell
     End Function
 
-    ''' <summary>
-    ''' 表示セル位置を含む文字の先頭バイトオフセットを返す。行末を超える場合はバイト列の末尾。
-    ''' </summary>
+    ''' <summary>表示セル位置を含む文字の先頭バイトオフセットを返す。行末を超える場合はバイト列の末尾。</summary>
     ''' <param name="bytes">UTF-8 のバイト列。</param>
     ''' <param name="targetCell">表示セル位置。</param>
     ''' <returns>その表示セル位置にある文字の先頭のバイトオフセット。</returns>
@@ -108,6 +83,7 @@ Friend Module Utf8Text
         Dim cell = checkpoint.Cell
         For Each element In Elements(bytes, checkpoint.Offset)
             cell += Display.CellWidth(element.Scalar, cell)
+            ' 文字の右端は範囲に含まない。たとえば全角文字の2セルはどちらも同じ先頭バイトを返す。
             If cell > targetCell Then
                 Return element.Offset
             End If
@@ -115,9 +91,7 @@ Friend Module Utf8Text
         Return bytes.Count
     End Function
 
-    ''' <summary>
-    ''' 行の配列に対応するチェックポイントを返す。短い行や配列でない場合は Nothing。
-    ''' </summary>
+    ''' <summary>行の配列に対応するチェックポイントを返す。短い行や配列でない場合は Nothing。</summary>
     Private Function CheckpointsFor(bytes As IReadOnlyList(Of Byte)) As Checkpoints
         If bytes.Count < IndexThreshold Then Return Nothing
         Return checkpointCache.GetValue(bytes, AddressOf BuildCheckpoints)
@@ -135,9 +109,7 @@ Friend Module Utf8Text
         Return (checkpoints.Offsets(index), checkpoints.Cells(index))
     End Function
 
-    ''' <summary>
-    ''' 指定セル位置以下にある最も近いチェックポイントを返す。なければ行頭（0, 0）。
-    ''' </summary>
+    ''' <summary>指定セル位置以下にある最も近いチェックポイントを返す。なければ行頭（0, 0）。</summary>
     Private Function CheckpointBeforeCell(bytes As IReadOnlyList(Of Byte), targetCell As Integer) As (Offset As Integer, Cell As Integer)
         Dim checkpoints = CheckpointsFor(bytes)
         If checkpoints Is Nothing Then Return (0, 0)
@@ -146,9 +118,7 @@ Friend Module Utf8Text
         Return (checkpoints.Offsets(index), checkpoints.Cells(index))
     End Function
 
-    ''' <summary>
-    ''' 昇順（非減少）の値のうち、limit より小さい（strict）か以下（非 strict）の最後の添字を返す。なければ -1。
-    ''' </summary>
+    ''' <summary>昇順（非減少）の値のうち、limit より小さい（strict）か以下（非 strict）の最後の添字を返す。なければ -1。</summary>
     Private Function LastIndexWithin(values As Integer(), limit As Integer, strict As Boolean) As Integer
         Dim low = 0
         Dim high = values.Length - 1
@@ -175,11 +145,14 @@ Friend Module Utf8Text
         Dim cell = 0
         Dim nextMark = 0
         For Each element In Elements(bytes)
+            ' 間隔の目安を越えた最初の文字境界を選ぶため、結合文字の途中から走査を再開することはない。
             If element.Offset >= nextMark Then
                 offsets.Add(element.Offset)
                 cells.Add(cell)
                 nextMark = element.Offset + CheckpointInterval
             End If
+
+            ' 文字の表示幅を累積する。結合文字は基底文字にまとめるため、セル位置は増えない。
             cell += Display.CellWidth(element.Scalar, cell)
         Next
         Return New Checkpoints(offsets.ToArray(), cells.ToArray())
@@ -191,36 +164,42 @@ Friend Module Utf8Text
     ''' </summary>
     Friend Sub PrefetchCheckpoints(lines As IEnumerable(Of IReadOnlyList(Of Byte)))
         Dim missing As New List(Of IReadOnlyList(Of Byte))()
+        ' 未登録の長い行だけを先読みの対象にする。
         For Each line In lines
             If line.Count < IndexThreshold Then Continue For
             Dim unused As Checkpoints = Nothing
             If Not checkpointCache.TryGetValue(line, unused) Then missing.Add(line)
         Next
 
+        ' 先読み要求の切り替えをロックで保護する。
         Dim token As CancellationToken
         SyncLock prefetchLock
+            ' 以前の要求が残っていれば取り消す。
             If prefetchCancel IsNot Nothing Then prefetchCancel.Cancel()
+
+            ' 新しい対象がなければ、取り消しだけで終える。
             prefetchCancel = Nothing
             If missing.Count = 0 Then Return
 
+            ' 次の要求から取り消せるよう、トークンの発行元を保持する。
             Dim source As New CancellationTokenSource()
             prefetchCancel = source
             token = source.Token
         End SyncLock
 
+        ' 対象の行配列を確定してからバックグラウンドで走査する。
         Task.Run(Sub() BuildInBackground(missing, token))
     End Sub
 
     Private Sub BuildInBackground(lines As List(Of IReadOnlyList(Of Byte)), token As CancellationToken)
         For Each line In lines
+            ' キャンセルは行の切り替え時に確認する。作成中の行の走査は最後まで行う。
             If token.IsCancellationRequested Then Return
             checkpointCache.GetValue(line, AddressOf BuildCheckpoints)
         Next
     End Sub
 
-    ''' <summary>
-    ''' UTF-8 のバイト列を表示上の文字単位で列挙する。結合文字は直前の基底文字にまとめる。
-    ''' </summary>
+    ''' <summary>UTF-8 のバイト列を表示上の文字単位で列挙する。結合文字は直前の基底文字にまとめる。</summary>
     ''' <param name="bytes">UTF-8 のバイト列。</param>
     ''' <returns>
     ''' 各文字の開始オフセット（Offset）、先頭のコードポイント（Scalar）、
@@ -252,9 +231,7 @@ Friend Module Utf8Text
         End While
     End Function
 
-    ''' <summary>
-    ''' 指定位置の UTF-8 シーケンスを1つのコードポイントとして読み取り、位置を次の文字へ進める。
-    ''' </summary>
+    ''' <summary>指定位置の UTF-8 シーケンスを1つのコードポイントとして読み取り、位置を次の文字へ進める。</summary>
     ''' <param name="bytes">UTF-8 のバイト列。</param>
     ''' <param name="position">読み取り開始位置。読み取り後に次の位置へ進む。</param>
     ''' <returns>読み取ったコードポイント。</returns>
@@ -278,9 +255,7 @@ Friend Module Utf8Text
         Return scalar
     End Function
 
-    ''' <summary>
-    ''' コードポイントの Unicode 一般カテゴリを返す（BMP 外の文字にも対応）。
-    ''' </summary>
+    ''' <summary>コードポイントの Unicode 一般カテゴリを返す（BMP 外の文字にも対応）。</summary>
     ''' <param name="scalar">コードポイント。</param>
     ''' <returns>Unicode 一般カテゴリ。</returns>
     Private Function GetCategory(scalar As Integer) As UnicodeCategory
@@ -290,9 +265,7 @@ Friend Module Utf8Text
         Return CharUnicodeInfo.GetUnicodeCategory(Char.ConvertFromUtf32(scalar), 0)
     End Function
 
-    ''' <summary>
-    ''' 結合文字（結合記号、間隔結合記号、囲み記号）かどうかを判定する。
-    ''' </summary>
+    ''' <summary>結合文字（結合記号、間隔結合記号、囲み記号）かどうかを判定する。</summary>
     ''' <param name="category">Unicode 一般カテゴリ。</param>
     ''' <returns>結合文字なら True。</returns>
     Private Function IsCombining(category As UnicodeCategory) As Boolean
@@ -300,5 +273,17 @@ Friend Module Utf8Text
                category = UnicodeCategory.SpacingCombiningMark OrElse
                category = UnicodeCategory.EnclosingMark
     End Function
+
+
+    ''' <summary>長い行の文字境界を間引いて記録したもの。Offsets は昇順、Cells は非減少（セル位置）。</summary>
+    Private NotInheritable Class Checkpoints
+        Public ReadOnly Offsets As Integer()
+        Public ReadOnly Cells As Integer()
+
+        Public Sub New(offsets As Integer(), cells As Integer())
+            Me.Offsets = offsets
+            Me.Cells = cells
+        End Sub
+    End Class
 
 End Module

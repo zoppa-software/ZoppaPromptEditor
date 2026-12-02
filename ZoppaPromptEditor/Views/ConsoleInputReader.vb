@@ -8,44 +8,79 @@ Imports System.Runtime.InteropServices
 Friend NotInheritable Class ConsoleInputReader
     Implements IDisposable
 
+    ''' <summary>標準入力ハンドルを取得するための識別子。</summary>
     Private Const StdInputHandle As Integer = -10
-    Private Const RecordSize As Integer = 20
-    Private Const MaxRecords As Integer = 16
-    Private Const KeyEventType As Integer = &H1
-    Private Const MouseEventType As Integer = &H2
-    Private Const MouseMoved As Integer = &H1
-    Private Const MouseWheeled As Integer = &H4
-    Private Const LeftButton As Integer = &H1
-    Private Const ShiftPressed As Integer = &H10
-    Private Const AltPressed As Integer = &H3
-    Private Const CtrlPressed As Integer = &HC
-    Private Const WheelLinesPerNotch As Integer = 3
 
-    Public Enum MouseAction
-        Down
-        Drag
-        Up
-    End Enum
+    ''' <summary>INPUT_RECORD 一件のバイト数。</summary>
+    Private Const RecordSize As Integer = 20
+
+    ''' <summary>一回の読み取りで取得するレコード数の上限。</summary>
+    Private Const MaxRecords As Integer = 16
+
+    ''' <summary>キー入力を表すレコード種別。</summary>
+    Private Const KeyEventType As Integer = &H1
+
+    ''' <summary>マウス入力を表すレコード種別。</summary>
+    Private Const MouseEventType As Integer = &H2
+
+    ''' <summary>マウス移動を示すイベントフラグ。</summary>
+    Private Const MouseMoved As Integer = &H1
+
+    ''' <summary>ホイール回転を示すイベントフラグ。</summary>
+    Private Const MouseWheeled As Integer = &H4
+
+    ''' <summary>左ボタンの押下を示す状態ビット。</summary>
+    Private Const LeftButton As Integer = &H1
+
+    ''' <summary>Shift キーの押下を示す状態ビット。</summary>
+    Private Const ShiftPressed As Integer = &H10
+
+    ''' <summary>左右いずれかの Alt キーの押下を示すビットマスク。</summary>
+    Private Const AltPressed As Integer = &H3
+
+    ''' <summary>左右いずれかの Ctrl キーの押下を示すビットマスク。</summary>
+    Private Const CtrlPressed As Integer = &HC
+
+    ''' <summary>ホイール入力一件を換算するスクロール行数。</summary>
+    Private Const WheelLinesPerNotch As Integer = 3
 
     ' INPUT_RECORD のオフセット: EventType @0、union @4。
     ' KEY_EVENT_RECORD: bKeyDown @4、wVirtualKeyCode @10、UnicodeChar @14、dwControlKeyState @16。
     ' MOUSE_EVENT_RECORD: dwMousePosition @4、dwButtonState @8、dwEventFlags @16。
+    ''' <summary>レコード種別のバイトオフセット。</summary>
     Private Const EventTypeOffset As Integer = 0
+
+    ''' <summary>キーが押されたかどうかを示す値のバイトオフセット。</summary>
     Private Const KeyDownOffset As Integer = 4
+
+    ''' <summary>仮想キーコードのバイトオフセット。</summary>
     Private Const VirtualKeyOffset As Integer = 10
+
+    ''' <summary>キー入力の UTF-16 コード単位のバイトオフセット。</summary>
     Private Const UnicodeCharOffset As Integer = 14
+
+    ''' <summary>キー入力の修飾キー状態のバイトオフセット。</summary>
     Private Const KeyControlStateOffset As Integer = 16
+
+    ''' <summary>マウス座標のバイトオフセット。</summary>
     Private Const MousePositionOffset As Integer = 4
+
+    ''' <summary>マウスボタン状態またはホイール値のバイトオフセット。</summary>
     Private Const MouseButtonStateOffset As Integer = 8
+
+    ''' <summary>マウスイベントのフラグのバイトオフセット。</summary>
     Private Const MouseEventFlagsOffset As Integer = 16
 
+    ''' <summary>標準コンソール入力のハンドル。</summary>
     Private ReadOnly handle As IntPtr = GetStdHandle(StdInputHandle)
+
+    ''' <summary>入力レコードをまとめて受け取る非管理バッファ。</summary>
     Private ReadOnly buffer As IntPtr = Marshal.AllocHGlobal(RecordSize * MaxRecords)
+
+    ''' <summary>直前に確認した左ボタンの押下状態。</summary>
     Private leftDown As Boolean
 
-    ''' <summary>
-    ''' 読み取り待ちの入力イベントがあるかを返す。キーの押し離しやマウス移動も含む。
-    ''' </summary>
+    ''' <summary>読み取り待ちの入力イベントがあるかを返す。キーの押し離しやマウス移動も含む。</summary>
     Public Function HasPendingInput() As Boolean
         Dim count As UInteger
         Return GetNumberOfConsoleInputEvents(handle, count) AndAlso count > 0
@@ -55,13 +90,22 @@ Friend NotInheritable Class ConsoleInputReader
     ''' 待機中の入力イベントをすべて読み、キー押下、ホイール、左ボタンの操作をそれぞれ通知する。
     ''' ホイールの通知値は行数で、負の値が上方向。マウス座標はコンソールバッファ上の位置。
     ''' </summary>
+    ''' <param name="onKey">キー押下を受け取る処理。</param>
+    ''' <param name="onWheel">符号付きのスクロール行数を受け取る処理。</param>
+    ''' <param name="onMouse">左ボタン操作とコンソールバッファ座標を受け取る処理。</param>
     Public Sub Drain(onKey As Action(Of ConsoleKeyInfo), onWheel As Action(Of Integer),
                      onMouse As Action(Of MouseAction, Integer, Integer))
+        ' まとめて読み取る INPUT_RECORD の数を取得する。読み取り中に新しいイベントが追加されても、次回の呼び出しで処理する。
         Dim count As Integer
-        If Not ReadConsoleInput(handle, buffer, MaxRecords, count) Then Return
+        If Not ReadConsoleInput(handle, buffer, MaxRecords, count) Then
+            Return
+        End If
 
+        ' 取得したレコードを順に処理する。キー押下は ConsoleKeyInfo に変換して通知する。マウスはホイールと左ボタン操作に分ける。
         For index = 0 To count - 1
             Dim record = IntPtr.Add(buffer, index * RecordSize)
+
+            'INPUT_RECORD の EventType を調べ、キー押下なら ConsoleKeyInfo に変換して通知する。マウスならホイールと左ボタン操作に分ける。
             Dim eventType = Marshal.ReadInt16(record, EventTypeOffset) And &HFFFF
             If eventType = KeyEventType AndAlso Marshal.ReadInt32(record, KeyDownOffset) <> 0 Then
                 onKey(ToKeyInfo(record))
@@ -71,10 +115,13 @@ Friend NotInheritable Class ConsoleInputReader
         Next
     End Sub
 
+    ''' <summary>マウスレコードをホイールまたは左ボタン操作の通知に変換する。</summary>
     Private Sub DispatchMouse(record As IntPtr, onWheel As Action(Of Integer),
                               onMouse As Action(Of MouseAction, Integer, Integer))
+        ' マウスイベントのフラグを調べ、ホイール回転ならスクロール行数を通知する。左ボタン操作なら押下、ドラッグ、離上のいずれかを通知する。
         Dim flags = Marshal.ReadInt32(record, MouseEventFlagsOffset)
         Dim buttons = Marshal.ReadInt32(record, MouseButtonStateOffset)
+
         If (flags And MouseWheeled) <> 0 Then
             ' ホイール量は ButtonState の上位ワードに符号付きで入る。正の値は手前から奥への回転(上方向)。
             Dim delta = buttons >> 16
@@ -82,10 +129,13 @@ Friend NotInheritable Class ConsoleInputReader
             Return
         End If
 
+        ' 左ボタンの押下状態を調べ、前回の状態と比較して押下、ドラッグ、離上のいずれかを通知する。座標はコンソールバッファ上の位置。
         Dim pressed = (buttons And LeftButton) <> 0
         Dim position = Marshal.ReadInt32(record, MousePositionOffset)
         Dim x = position And &HFFFF
         Dim y = position >> 16
+
+        ' 左ボタンの押下状態が変化した場合は Down または Up を通知し、押下中にマウスが移動した場合は Drag を通知する。
         If pressed AndAlso Not leftDown Then
             onMouse(MouseAction.Down, x, y)
         ElseIf pressed AndAlso (flags And MouseMoved) <> 0 Then
@@ -96,31 +146,48 @@ Friend NotInheritable Class ConsoleInputReader
         leftDown = pressed
     End Sub
 
+    ''' <summary>仮想キー、文字、修飾キーの状態から ConsoleKeyInfo を作る。</summary>
     Private Shared Function ToKeyInfo(record As IntPtr) As ConsoleKeyInfo
         Dim state = Marshal.ReadInt32(record, KeyControlStateOffset)
         Dim keyChar = ChrW(Marshal.ReadInt16(record, UnicodeCharOffset) And &HFFFF)
         Dim virtualKey = Marshal.ReadInt16(record, VirtualKeyOffset) And &HFFFF
+
+        ' 仮想キーが ConsoleKey に定義されていない場合は、文字コードを仮想キーとして扱う。制御文字は ConsoleKey に定義されている。
         Return New ConsoleKeyInfo(keyChar, CType(virtualKey, ConsoleKey),
                                   (state And ShiftPressed) <> 0,
                                   (state And AltPressed) <> 0,
                                   (state And CtrlPressed) <> 0)
     End Function
 
+    ''' <summary>入力レコードに使用した非管理バッファを解放する。</summary>
     Public Sub Dispose() Implements IDisposable.Dispose
         Marshal.FreeHGlobal(buffer)
     End Sub
 
+    ''' <summary>標準ハンドルの識別子に対応するハンドルを取得する。</summary>
     <DllImport("kernel32.dll")>
     Private Shared Function GetStdHandle(standardHandle As Integer) As IntPtr
     End Function
 
+    ''' <summary>コンソール入力バッファで待機しているイベント数を取得する。</summary>
     <DllImport("kernel32.dll")>
     Private Shared Function GetNumberOfConsoleInputEvents(consoleInput As IntPtr, ByRef count As UInteger) As Boolean
     End Function
 
+    ''' <summary>コンソール入力バッファから Unicode の入力レコードを読み取る。</summary>
     <DllImport("kernel32.dll", EntryPoint:="ReadConsoleInputW")>
     Private Shared Function ReadConsoleInput(consoleInput As IntPtr, buffer As IntPtr, length As Integer,
                                              ByRef read As Integer) As Boolean
     End Function
+
+    ''' <summary>左ボタン操作の通知種別。</summary>
+    Public Enum MouseAction
+        ''' <summary>左ボタンの押下。座標は押下時の位置。</summary>
+        Down
+        ''' <summary>左ボタンの押下中のマウス移動。座標は移動後の位置。</summary>
+        Drag
+        ''' <summary>左ボタンの離上。座標は離上時の位置。</summary>
+        Up
+    End Enum
 
 End Class

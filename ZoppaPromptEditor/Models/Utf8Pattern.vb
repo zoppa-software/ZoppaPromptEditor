@@ -10,26 +10,25 @@ Friend NotInheritable Class Utf8Pattern
     ''' <summary>
     ''' 各位置で終わる検索語の接頭辞のうち、接尾辞にもなっている最長の長さ（接頭辞関数）。
     ''' 不一致になったときに、どこから照合を続けるかを決める。
+    ''' たとえば検索語が「abab」の場合、末尾の「ab」が先頭の「ab」と一致するため、最後の値は 2 になる。
     ''' </summary>
     Private ReadOnly prefixes As Integer()
 
-    ''' <summary>
-    ''' 検索語を UTF-8 に変換し、接頭辞関数を計算する。
-    ''' </summary>
+    ''' <summary>検索語を UTF-8 に変換し、接頭辞関数を計算する。</summary>
     ''' <param name="text">検索語。厳格な UTF-8 として変換できない文字があると例外になる。</param>
     Public Sub New(text As String)
         pattern = Utf8Text.StrictUtf8.GetBytes(text)
         ReDim prefixes(pattern.Length - 1)
+        ' 1 バイトだけの接頭辞には、それ自身より短い空でない接尾辞がないため、先頭要素は 0 のままにする。
         For index = 1 To pattern.Length - 1
+            ' 直前の位置で見つかった最長の候補を、現在のバイトで延ばせるか調べる。
             prefixes(index) = ExtendMatch(prefixes(index - 1), pattern(index))
         Next
     End Sub
 
-    ''' <summary>
-    ''' バイト列の中で検索語と一致する範囲を、先頭から順に列挙する。
-    ''' </summary>
+    ''' <summary>バイト列の中で検索語と一致する範囲を、先頭から順に列挙する。</summary>
     ''' <param name="line">検索対象の UTF-8 バイト列。</param>
-    ''' <param name="allowOverlap">一致同士が重なることを許すかどうか。True なら1バイトずらして次を探す。</param>
+    ''' <param name="allowOverlap">True なら、一致した範囲の末尾を次の一致の先頭として再利用できる。</param>
     ''' <returns>一致範囲の開始（Start）と終了（End、この位置は含まない）の組。</returns>
     Public Function FindMatches(line As IReadOnlyList(Of Byte), allowOverlap As Boolean) As IEnumerable(Of (Start As Integer, [End] As Integer))
         ' 検索語が空、または対象より長い場合は一致しない。
@@ -45,9 +44,7 @@ Friend NotInheritable Class Utf8Pattern
         Return FindInList(line, allowOverlap)
     End Function
 
-    ''' <summary>
-    ''' バイト配列を先頭から走査して一致を列挙する。一致の候補がないときは Array.IndexOf で次の候補まで飛ばす。
-    ''' </summary>
+    ''' <summary>バイト配列を先頭から走査して一致を列挙する。一致の候補がないときは Array.IndexOf で次の候補まで飛ばす。</summary>
     ''' <param name="line">検索対象のバイト配列。</param>
     ''' <param name="allowOverlap">一致同士の重なりを許すかどうか。</param>
     ''' <returns>一致範囲の開始と終了の組。</returns>
@@ -55,6 +52,7 @@ Friend NotInheritable Class Utf8Pattern
         Dim patternLength = pattern.Length
         Dim first = pattern(0)
         Dim lastStart = line.Length - patternLength
+        ' 「abab」が一致した直後は、重なりを許す場合だけ末尾の「ab」を次の一致に引き継ぐ。
         Dim afterMatch = If(allowOverlap, prefixes(patternLength - 1), 0)
         Dim length = 0
         Dim offset = 0
@@ -98,9 +96,7 @@ Friend NotInheritable Class Utf8Pattern
         End While
     End Function
 
-    ''' <summary>
-    ''' 任意の読み取り専用リストを先頭から1バイトずつ照合して一致を列挙する。
-    ''' </summary>
+    ''' <summary>任意の読み取り専用リストを先頭から1バイトずつ照合して一致を列挙する。</summary>
     ''' <param name="line">検索対象のバイト列。</param>
     ''' <param name="allowOverlap">一致同士の重なりを許すかどうか。</param>
     ''' <returns>一致範囲の開始と終了の組。</returns>
@@ -130,6 +126,7 @@ Friend NotInheritable Class Utf8Pattern
     ''' <param name="value">次の入力バイト。</param>
     ''' <returns>更新後の一致の長さ。</returns>
     Private Function ExtendMatch(length As Integer, value As Byte) As Integer
+        ' 入力位置は戻さず、照合済み部分の末尾と一致する、より短い接頭辞を同じバイトで試す。
         While length > 0 AndAlso pattern(length) <> value
             length = prefixes(length - 1)
         End While

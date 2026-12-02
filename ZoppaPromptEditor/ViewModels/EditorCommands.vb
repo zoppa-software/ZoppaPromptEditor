@@ -2,18 +2,12 @@ Imports System.Globalization
 Imports System.IO
 Imports System.Text
 
+''' <summary>入力されたコマンドを解釈し、ファイル操作の結果や入力側への指示を返す。</summary>
 Friend NotInheritable Class EditorCommands
-    Public Structure Result
-        Public Property Message As String
-        Public Property ShouldExit As Boolean
-        Public Property ShowHelp As Boolean
-        Public Property SearchQuery As String
-        Public Property OpenedDocument As Document
-        Public Property CursorTarget As (Row As Integer, ByteOffset As Integer)?
-        Public Property LineNumbersVisible As Boolean?
-        Public Property Replacement As (Source As String, Text As String)?
-    End Structure
-
+    ''' <summary>コマンド名と引数を読み取り、対応する処理の結果を返す。</summary>
+    ''' <param name="entered">先頭のコロンを含まないコマンド入力。</param>
+    ''' <param name="document">現在の文書。</param>
+    ''' <returns>状態に反映する指示または結果メッセージ。</returns>
     Public Function Execute(entered As String, document As Document) As Result
         Dim rawText = entered.TrimStart()
         Dim text = rawText.TrimEnd()
@@ -58,6 +52,7 @@ Friend NotInheritable Class EditorCommands
         Return New Result With {.Message = EditorResources.GetText(EditorMessage.CommandHint)}
     End Function
 
+    ''' <summary>検索語と置換後の文字列を読み取る。検索語は空にできない。</summary>
     Private Shared Function ReadReplacement(arguments As String) As Result
         Dim position = 0
         Dim source As String = Nothing
@@ -69,6 +64,11 @@ Friend NotInheritable Class EditorCommands
         Return New Result With {.Replacement = (source, replacement)}
     End Function
 
+    ''' <summary>引用符付きまたは空白区切りの引数を一つ読み取る。</summary>
+    ''' <param name="arguments">解析する引数欄。</param>
+    ''' <param name="position">読み取り位置。処理した文字の分だけ進む。</param>
+    ''' <param name="value">読み取った引数の値。</param>
+    ''' <returns>引数を正常に読み取った場合は True。</returns>
     Private Shared Function ReadTextArgument(arguments As String, ByRef position As Integer, ByRef value As String) As Boolean
         While position < arguments.Length AndAlso Char.IsWhiteSpace(arguments(position))
             position += 1
@@ -102,6 +102,7 @@ Friend NotInheritable Class EditorCommands
         Return False
     End Function
 
+    ''' <summary>行番号または末尾指定を文書内のカーソル位置に変換する。</summary>
     Private Shared Function GoToPosition(argument As String, document As Document) As Result
         If argument = "$" Then
             Dim lastRow = document.Count - 1
@@ -118,6 +119,7 @@ Friend NotInheritable Class EditorCommands
         Return New Result With {.CursorTarget = (Math.Max(0, line - 1), 0)}
     End Function
 
+    ''' <summary>未保存の変更がないことを確認し、既存ファイルを開く。</summary>
     Private Shared Function OpenDocument(arguments As String, current As Document) As Result
         Dim parts = SplitFileArguments(arguments)
         Dim filePath = If(parts.FilePath, parts.First.Trim(""""c))
@@ -144,9 +146,10 @@ Friend NotInheritable Class EditorCommands
         End Try
     End Function
 
-    ''' <summary>
-    ''' エンコーディング名を解決する。未指定または "auto" の場合は Nothing を返して成功とする。
-    ''' </summary>
+    ''' <summary>エンコーディング名を解決する。未指定または "auto" の場合は Nothing を返して成功とする。</summary>
+    ''' <param name="encodeName">明示された文字コード名、auto、または Nothing。</param>
+    ''' <param name="getEncoding">解決された文字コード。自動判定の場合は Nothing。</param>
+    ''' <returns>指定を解決できた場合は True。</returns>
     Friend Shared Function GetEncodingByName(encodeName As String, ByRef getEncoding As Encoding) As Boolean
         getEncoding = Nothing
         If encodeName Is Nothing OrElse String.Equals(encodeName, "auto", StringComparison.OrdinalIgnoreCase) Then
@@ -160,6 +163,7 @@ Friend NotInheritable Class EditorCommands
         Return True
     End Function
 
+    ''' <summary>文字コードと保存パスの指定を解釈して保存を実行する。</summary>
     Private Shared Function SaveWithEncoding(commandName As String, arguments As String, document As Document) As Result
         Dim savePath = document.Path
         Dim encoding As Encoding = Nothing
@@ -177,12 +181,14 @@ Friend NotInheritable Class EditorCommands
         Return SaveDocument(document, savePath, encoding, commandName)
     End Function
 
+    ''' <summary>引数欄を先頭のトークンと残りのファイルパスに分ける。引用符から始まる場合は全体を先頭の値として扱う。</summary>
     Private Shared Function SplitFileArguments(arguments As String) As (First As String, FilePath As String)
         Dim separator = arguments.IndexOf(" "c)
         If separator < 0 OrElse arguments(0) = """"c Then Return (arguments, Nothing)
         Return (arguments.Substring(0, separator), arguments.Substring(separator + 1).TrimStart().Trim(""""c))
     End Function
 
+    ''' <summary>指定先へ文書を保存し、成功時に限り sq の終了指示を返す。</summary>
     Private Shared Function SaveDocument(document As Document, savePath As String, encoding As Encoding, commandName As String) As Result
         If String.IsNullOrEmpty(savePath) Then
             Dim message = If(encoding Is Nothing, EditorMessage.FileNameRequired, EditorMessage.SaveUsage)
@@ -197,5 +203,25 @@ Friend NotInheritable Class EditorCommands
             Return New Result With {.Message = EditorResources.FormatText(EditorMessage.SaveError, ex.Message)}
         End Try
     End Function
+
+    ''' <summary>コマンドの処理結果と、エディタが適用する状態変更を保持する。</summary>
+    Public Structure Result
+        ''' <summary>状態欄へ表示する操作結果やエラー。</summary>
+        Public Property Message As String
+        ''' <summary>編集ループを終了する場合は True。</summary>
+        Public Property ShouldExit As Boolean
+        ''' <summary>ヘルプを開く場合は True。</summary>
+        Public Property ShowHelp As Boolean
+        ''' <summary>検索語。空文字列は検索の入力欄を再表示する指示で、Nothing は検索指示がないことを表す。</summary>
+        Public Property SearchQuery As String
+        ''' <summary>読み込みに成功した文書。</summary>
+        Public Property OpenedDocument As Document
+        ''' <summary>移動先の行番号と行内 UTF-8 バイトオフセット。</summary>
+        Public Property CursorTarget As (Row As Integer, ByteOffset As Integer)?
+        ''' <summary>行番号表示の新しい設定。Nothing の場合は変更なし。</summary>
+        Public Property LineNumbersVisible As Boolean?
+        ''' <summary>一括置換に使う検索語と置換後の文字列。</summary>
+        Public Property Replacement As (Source As String, Text As String)?
+    End Structure
 
 End Class
