@@ -69,10 +69,12 @@ Friend NotInheritable Class Editor
                     Thread.Sleep(40)
                 End While
 
-                ' 入力を処理する。キー入力、マウスホイール、左ボタンの押下とドラッグを受け付ける。
-                input.Drain(Sub(key) keyboard.Handle(key, Console.WindowHeight - 1),
-                            Sub(lines) ScrollView(lines, Console.WindowHeight - 1),
-                            Sub(action, x, y) MouseSelect(action, x, y, ReadWindow()))
+                ' サイズ変更やタイマーでも待機を抜けるため、入力があるときだけ読み取る。
+                If input.HasPendingInput() Then
+                    input.Drain(Sub(key) keyboard.Handle(key, Console.WindowHeight - 1),
+                                Sub(lines) ScrollView(lines, Console.WindowHeight - 1),
+                                Sub(action, x, y) MouseSelect(action, x, y, ReadWindow()))
+                End If
                 If AutoScrollDue() Then AutoScrollDrag()
             End While
         End Using

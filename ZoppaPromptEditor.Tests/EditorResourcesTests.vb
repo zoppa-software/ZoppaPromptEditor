@@ -24,9 +24,10 @@ Public Class EditorResourcesTests
             Assert.True(help.ShowHelp)
             Assert.False(help.ShouldExit)
             Dim text = EditorResources.GetHelpText()
-            Assert.StartsWith("zpe 1.0.0.000 ", text)
+            Dim heading = If(cultureName = "ja-JP", "zpe ヘルプ", "zpe Help")
+            Dim versionLine = If(cultureName = "ja-JP", "バージョン: 1.0.0.1", "Version: 1.0.0.1")
+            Assert.StartsWith(heading & vbLf & versionLine & vbLf, text.Replace(vbCrLf, vbLf))
             Assert.Contains(":help", text)
-            Assert.Contains(If(cultureName = "ja-JP", "ヘルプ", "Help"), text)
             Assert.Contains("Copyright © 2026 zoppa software", text)
             Assert.Contains(If(cultureName = "ja-JP", "開発者: zoppa software", "Author: zoppa software"), text)
         Finally

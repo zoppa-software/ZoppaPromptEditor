@@ -50,7 +50,8 @@
     <value>Usage: :no on (show line numbers) or :no off (hide line numbers).</value>
   </data>
   <data name="HelpBody" xml:space="preserve">
-    <value>zpe {0} Help
+    <value>zpe Help
+Version: {0}
 Copyright © 2026 zoppa software
 Author: zoppa software
 
@@ -68,6 +69,15 @@ Basic usage
   The bottom line shows the file name, [+] when there are unsaved changes, and the cursor position (line:column).
   Use --help or -h to show startup options.
 
+Startup examples
+  zpe "work notes.txt"                    Open a file
+  zpe --encode shift_jis "old notes.txt"   Open with a specific encoding
+  If the file does not exist yet, it is created on the first save.
+  Without an encoding option, zpe uses the BOM, or UTF-8 if no BOM is present.
+
+Using this help
+  Scroll with Up, Down, or the mouse wheel. Press Esc to return to editing.
+
 Keys and commands
 
 Editing
@@ -81,6 +91,8 @@ Editing
   Delete        Delete at the cursor
   Ctrl+Z        Undo the last edit
   Ctrl+Y        Redo the last undone edit
+  Backspace at the start of a line or Delete at its end joins adjacent lines.
+  Making a new edit after Undo clears the redo history.
 
 Selection
   Press Ctrl+A to select the entire document.
@@ -89,10 +101,14 @@ Selection
   Press Ctrl+C to copy the selection or Ctrl+X to cut it.
   Press Ctrl+V to paste, replacing the selection if there is one.
   Press Esc to clear the selection.
+  Hold the left mouse button and drag to select text.
+  Drag above or below the text area to scroll and extend the selection.
 
 Commands
   Press Esc, type a command after the colon, then press Enter.
-  To cancel, press Backspace when there is no text after the colon.
+  The colon is already displayed. For :go 12, type go 12.
+  Backspace deletes the last character. When there is no text after the
+  colon, press Backspace or Enter to return to editing.
   :save [encoding] [file]  Save the document
   :sq [encoding] [file]    Save and quit
   :q            Quit if there are no unsaved changes
@@ -110,16 +126,20 @@ Search
   Ctrl+F fills in :search on the command line.
   Type a query, as in :search notes, and press Enter.
   Search is case-sensitive and highlights matches in the document.
+  Search works one line at a time. Spaces and punctuation match literally.
   The cursor moves to the first match at or after its current position.
   If there is no later match, the search wraps to the start.
   Highlights update as you edit.
   Press F3 or Ctrl+N for the next match, and Shift+F3 or Ctrl+P for the previous match.
   Navigation wraps at the start or end of the document.
+  Use Ctrl+N or Ctrl+P if the terminal does not pass through F3.
 
 Replace
   Ctrl+H fills in :replace on the command line.
   Use :replace old new to replace text throughout the document.
-  The match is case-sensitive. Quote text containing spaces.
+  Matches are case-sensitive and non-overlapping.
+  Use double quotes around an argument with spaces. Double a quote inside
+  a quoted argument to include a literal quote.
   Example  :replace "old notes" "new notes"
   Use "" as the replacement to delete matching text.
   Press Ctrl+Z to undo the entire replacement.
@@ -137,6 +157,8 @@ Open with an encoding
 
 Saving
   A named document can be saved without typing its name again.
+  For an untitled document, give the first save a name, such as
+  :save "work notes.txt". An existing file at the destination is overwritten.
   :save without an encoding keeps the current encoding and BOM.
   Use :save "new notes.txt" to keep the encoding and save under a new name.
   Example  :save shift_jis "old notes.txt"
@@ -147,6 +169,8 @@ Saving
   Add an encoding or file name as needed, then press Enter to save.
   Ctrl+Q quits if there are no unsaved changes.
   :sq takes the same arguments as :save and quits after a successful save.
+  If a character cannot be represented in the chosen encoding, zpe reports
+  a save error. Save again with an encoding that supports it, such as UTF-8.
   [+] marks a document with unsaved changes.</value>
   </data>
   <data name="HelpFooter" xml:space="preserve">
