@@ -240,7 +240,7 @@ Friend NotInheritable Class EditorSearch
         Return spans.ToArray()
     End Function
 
-    ''' <summary>指定した行のハイライトするセルの範囲を返す。範囲外の行は空。</summary>
+    ''' <summary>ゼロ始まりの行番号を受け取り、強調するセル範囲を返す。文書末尾より後ろの行は空。</summary>
     Public Function HighlightCells(row As Integer) As IEnumerable(Of (Start As Integer, [End] As Integer))
         If row >= document.Count Then Return Array.Empty(Of (Start As Integer, [End] As Integer))()
         Return CellsFor(document(row))

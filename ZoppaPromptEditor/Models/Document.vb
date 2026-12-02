@@ -6,7 +6,7 @@ Imports System.Text
 ''' <summary>文書の行データ、編集履歴、ファイル入出力を管理する。</summary>
 Friend NotInheritable Class Document
 
-    ''' <summary>Undo 履歴の既定の最大件数。App.config の UndoLimit で変更できる。</summary>
+    ''' <summary>App.config の UndoLimit が未設定または無効な場合に使う履歴の最大件数。</summary>
     Private Const FallbackUndoLimit As Integer = 1000
 
     ''' <summary>ファイルを読み込むときの 1 回あたりの読み取りサイズ（バイト）。</summary>
@@ -131,7 +131,7 @@ Friend NotInheritable Class Document
     ''' <param name="filePreamble">通常の保存に使用する BOM のバイト列。</param>
     ''' <param name="encoding">入力と通常の保存に使う文字コード。</param>
     Private Sub New(path As String, source As Stream, filePreamble As Byte(), encoding As Encoding)
-        ' 保存先の更新が成功してから、文書が保持する保存先と文字コードを更新する。
+        ' 開いたファイルのパスと、以降の通常保存に使う文字コードおよび BOM を保持する。
         filePath = path
         fileEncoding = encoding
         preamble = filePreamble
@@ -161,21 +161,21 @@ Friend NotInheritable Class Document
 
         ' 変換用バッファを使い回すため、チャンクごとに読み込んで行に分割する。
         While True
-            ' 末尾の不完全な文字を残すため、チャンクの有効範囲を指定して読み込む。
+            ' 読み取れたバイト数を受け取り、その範囲だけを処理する。
             Dim read = source.Read(raw, 0, raw.Length)
             If read = 0 Then Exit While
             If utf8Source Then
                 ' UTF-8 では、チャンクの末尾に不完全な文字があっても、行単位で UTF-8 として検証できる。
                 splitter.Feed(raw, read)
             Else
-                ' UTF-8 以外の文字コードでは、チャンクごとに変換用のバッファを使い回す。
+                ' デコーダとエンコーダの状態を維持し、チャンク境界をまたぐ文字を次の読み取りで完成させる。
                 Dim charCount = decoder.GetChars(raw, 0, read, chars, 0, False)
                 Dim byteCount = encoder.GetBytes(chars, 0, charCount, utf8Chunk, 0, False)
                 splitter.Feed(utf8Chunk, byteCount)
             End If
         End While
 
-        ' 末尾に残っている不完全な文字を変換する（UTF-8 の検証は行単位で行う）。
+        ' 入力の終端で変換状態を確定する。UTF-8 入力は行分割時に検証する。
         If Not utf8Source Then
             Dim charCount = decoder.GetChars(raw, 0, 0, chars, 0, True)
             Dim byteCount = encoder.GetBytes(chars, 0, charCount, utf8Chunk, 0, True)
@@ -205,7 +205,7 @@ Friend NotInheritable Class Document
             Return New Document(Nothing, Stream.Null, noPreamble, Utf8Text.StrictUtf8)
         End If
 
-        ' ファイルパスを絶対パスに変換する。相対パスのままでは、FileStream の FileShare.Read が効かない。
+        ' 開いたときの作業ディレクトリを基準に、文書が保持するパスを絶対パスにする。
         path = IO.Path.GetFullPath(path)
         Dim input As FileStream
         Try
@@ -451,11 +451,11 @@ Friend NotInheritable Class Document
                 File.Move(temporaryPath, path)
             End If
         Finally
-            ' 一時ファイルが残っていれば削除する。File.Replace で置き換えた場合は削除されない。
+            ' 書き込みや差し替えに失敗して一時ファイルが残った場合も削除する。
             File.Delete(temporaryPath)
         End Try
 
-        ' 保存先のパスと文字コードを更新する。保存後に Undo で戻れるよう、保存前後の入力を別の履歴にする。
+        ' ファイルの更新が成功した後で、保存先の情報と保存済みリビジョンを更新する。
         filePath = path
         fileEncoding = targetEncoding
         preamble = targetPreamble
@@ -604,7 +604,7 @@ Friend NotInheritable Class Document
                 .Row = row, .Before = lines.GetRange(row, count).ToArray(), .After = replacement
             })
         Else
-            ' 変更前のリビジョンとカーソル位置を記録し、Redo 履歴を消去する。
+            ' 編集履歴に記録されない変更を挟んだため、Undo と Redo の履歴を消去する。
             undoStack.Clear()
             redoStack.Clear()
         End If

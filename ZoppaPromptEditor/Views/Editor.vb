@@ -15,23 +15,32 @@ Friend NotInheritable Class Editor
 
     ''' <summary>本文の先頭に表示するゼロ始まりの文書行番号。</summary>
     Private topRow As Integer
+
     ''' <summary>本文の左端に表示する行内セル位置。</summary>
     Private leftCell As Integer
+
     ''' <summary>行番号欄の幅。単位は表示セル。</summary>
     Private gutterWidth As Integer
+
     ''' <summary>左ボタンのドラッグで範囲を選択しているかどうか。</summary>
     Private dragging As Boolean
+
     ''' <summary>最後に受け取ったドラッグ位置のコンソールバッファ列。</summary>
     Private dragScreenX As Integer
+
     ''' <summary>最後に受け取ったドラッグ位置のコンソールバッファ行。</summary>
     Private dragScreenY As Integer
+
     ' ドラッグが本文の上(-1)または下(1)の外にあるときの、表示位置を動かす向き。本文内なら0。
     ''' <summary>本文の外でドラッグしたときのスクロール方向。</summary>
     Private autoScrollStep As Integer
+
     ''' <summary>最後に自動スクロールした時点の経過ミリ秒。</summary>
     Private lastAutoScroll As Long
+
     ''' <summary>自動スクロールの経過時間を計測する時計。</summary>
     Private ReadOnly clock As System.Diagnostics.Stopwatch = System.Diagnostics.Stopwatch.StartNew()
+
     ''' <summary>初期文書と配色を設定する。</summary>
     ''' <param name="document">最初に編集する文書。</param>
     ''' <param name="colors">描画に使う配色。</param>
@@ -44,6 +53,7 @@ Friend NotInheritable Class Editor
     Public Sub Run()
         Using input As New ConsoleInputReader(), renderer As New ConsoleRenderer(colors)
             While keyboard.IsRunning
+                ' 画面のサイズが変わった場合は、描画器を無効化して再描画する。
                 Dim view = ReadWindow()
                 Try
                     renderer.BeginFrame(view)
@@ -54,10 +64,12 @@ Friend NotInheritable Class Editor
                     Continue While
                 End Try
 
+                ' 入力が来るまで待つ。ドラッグ中で本文の外にある場合は、一定間隔で自動スクロールする。
                 While Not input.HasPendingInput() AndAlso view.Equals(ReadWindow()) AndAlso Not AutoScrollDue()
                     Thread.Sleep(40)
                 End While
 
+                ' 入力を処理する。キー入力、マウスホイール、左ボタンの押下とドラッグを受け付ける。
                 input.Drain(Sub(key) keyboard.Handle(key, Console.WindowHeight - 1),
                             Sub(lines) ScrollView(lines, Console.WindowHeight - 1),
                             Sub(action, x, y) MouseSelect(action, x, y, ReadWindow()))
@@ -73,6 +85,7 @@ Friend NotInheritable Class Editor
     ''' <param name="view">現在のウィンドウの原点と寸法。</param>
     Private Sub MouseSelect(action As ConsoleInputReader.MouseAction, screenX As Integer, screenY As Integer,
                             view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer))
+        ' ヘルプ表示中とコマンド入力中は本文のマウス選択を受け付けない。
         If keyboard.ActiveHelp IsNot Nothing OrElse keyboard.CommandText IsNot Nothing Then
             StopDrag()
             Return
@@ -89,7 +102,9 @@ Friend NotInheritable Class Editor
                 Else
                     StopDrag()
                 End If
+
             Case ConsoleInputReader.MouseAction.Drag
+                ' ドラッグ中に本文の外に出た場合は、選択を続けつつ自動スクロールする。
                 If Not dragging Then Return
                 dragScreenX = screenX
                 dragScreenY = screenY
@@ -109,6 +124,7 @@ Friend NotInheritable Class Editor
             Return
         End If
 
+        ' ウィンドウの原点を引き、ドラッグ位置をウィンドウ内の相対座標にする。
         Dim localX = dragScreenX - view.Left
         Dim localY = dragScreenY - view.Top
         Dim direction = If(localY < 0, -1, If(localY >= bodyHeight, 1, 0))
@@ -118,7 +134,7 @@ Friend NotInheritable Class Editor
         End If
         autoScrollStep = direction
 
-        ' 本文の外では、端の行まで選択を広げる。
+        ' 本文の上下では表示範囲の端の行を使う。行番号欄を除いた列を UTF-8 バイト位置へ変換する。
         Dim document = keyboard.ActiveDocument
         Dim screenRow = Math.Min(Math.Max(localY, 0), bodyHeight - 1)
         Dim documentRow = Math.Min(topRow + screenRow, document.Count - 1)
@@ -156,11 +172,13 @@ Friend NotInheritable Class Editor
         End If
         If keyboard.CommandText IsNot Nothing Then Return
 
+        ' 表示位置を移動する。本文の行数が表示できる行数より少ない場合は、topRow は0に固定される。
         Dim lastRow = keyboard.ActiveDocument.Count - 1
         Dim visibleHeight = Math.Max(1, bodyHeight)
         Dim maxTop = Math.Max(0, lastRow - visibleHeight + 1)
         topRow = Math.Min(maxTop, Math.Max(0, topRow + lines))
 
+        ' カーソルが画面外に出た場合だけ、画面内の最も近い行へ寄せる。
         Dim visibleLast = Math.Min(lastRow, topRow + visibleHeight - 1)
         Dim row = keyboard.Cursor.Row
         If row < topRow OrElse row > visibleLast Then
@@ -177,8 +195,11 @@ Friend NotInheritable Class Editor
     ''' <param name="view">描画対象ウィンドウの原点と寸法。</param>
     ''' <param name="renderer">行とカーソルを出力する描画器。</param>
     Private Sub Draw(view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer), renderer As ConsoleRenderer)
+        ' 右端の1セルと、最下行のコマンド・状態表示欄を本文の領域から除く。
         Dim width = view.Width - 1
         Dim bodyHeight = view.Height - 1
+
+        ' ヘルプ表示中は表示幅に合わせたページを描画し、本文領域がある場合は最下行に操作案内を出す。
         Dim document = keyboard.ActiveDocument
         Dim help = keyboard.ActiveHelp
         If help IsNot Nothing Then
@@ -194,21 +215,31 @@ Friend NotInheritable Class Editor
             Return
         End If
 
+        ' カーソルのバイト位置を本文内の表示セル位置に変換する。
         Dim cursor = keyboard.Cursor
         Dim row = cursor.Row
         Dim cursorCell = Utf8Text.CellAtOffset(document(row), cursor.ByteOffset)
+
+        ' 文書の総行数の桁数に空白1セルを加える。本文の幅を確保できる場合だけ行番号欄を表示する。
         gutterWidth = 0
         If keyboard.LineNumbersVisible Then
             Dim desiredWidth = document.Count.ToString(CultureInfo.InvariantCulture).Length + 1
             If desiredWidth < width Then gutterWidth = desiredWidth
         End If
+
+        ' カーソルの行が本文の表示範囲に入るよう、表示開始行を調整する。
         Dim textWidth = width - gutterWidth
         topRow = Math.Min(row, Math.Max(topRow, row - Math.Max(1, bodyHeight) + 1))
+
+        ' 表示行周辺の検索強調範囲と、長い行の文字境界を先読みする。
         Dim highlights = keyboard.SearchHighlights
         If highlights IsNot Nothing AndAlso bodyHeight > 0 Then highlights.Prefetch(topRow, topRow + bodyHeight - 1)
         If bodyHeight > 0 Then Utf8Text.PrefetchCheckpoints(LinesAround(document, topRow, topRow + bodyHeight - 1))
+
+        ' カーソルが見えるよう横スクロール位置を調整する。検索中でカーソルが本文内なら、その右に最大2セル分の表示幅を確保する。
         Dim matchSpace = If(highlights IsNot Nothing AndAlso cursor.ByteOffset < document(row).Count, Math.Min(2, textWidth), 0)
         leftCell = Math.Min(cursorCell, Math.Max(leftCell, cursorCell - textWidth + matchSpace))
+
         Dim selection = keyboard.SelectedRange
         For screenRow = 0 To bodyHeight - 1
             Dim documentRow = topRow + screenRow
@@ -219,6 +250,7 @@ Friend NotInheritable Class Editor
                 Continue For
             End If
 
+            ' 選択中は選択範囲を強調し、通常時は検索の一致範囲を強調する。
             Dim ranges = If(selection.HasValue, SelectionCells(document, documentRow, selection.Value),
                             highlights?.HighlightCells(documentRow))
             Dim prefix = If(gutterWidth = 0, "", (documentRow + 1).ToString(CultureInfo.InvariantCulture).PadLeft(gutterWidth - 1) & " ")
@@ -226,6 +258,7 @@ Friend NotInheritable Class Editor
                               colors.LineNumber)
         Next
 
+        ' コマンド入力中は最下行にプロンプトを表示し、入力末尾が見える位置まで横スクロールする。
         Dim command = keyboard.CommandText
         If command IsNot Nothing Then
             Dim prompt = ":" & command
@@ -236,6 +269,7 @@ Friend NotInheritable Class Editor
             Return
         End If
 
+        ' 状態メッセージがあれば優先する。通常はファイル名、未保存マーク、1始まりの行・列を表示する。
         Dim fileName = If(Path.GetFileName(document.Path), EditorResources.GetText(EditorMessage.NewFile))
         Dim location = $" {row + 1}:{cursorCell + 1}"
         Dim dirtyMark = If(document.Dirty, " [+]", "")

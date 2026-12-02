@@ -3,6 +3,7 @@ Imports System.Text
 
 ''' <summary>文字列の文字要素とコンソールの表示セルを対応付ける。</summary>
 Friend Module Display
+
     ''' <summary>文字列全体が占める表示セル数を求める。</summary>
     ''' <param name="text">測定する文字列。</param>
     ''' <returns>行頭からの表示幅。単位はセル。</returns>
@@ -25,23 +26,28 @@ Friend Module Display
         Return text.Length
     End Function
 
-    ''' <summary>表示セル範囲を取り出し、タブや途中で切れる文字を見えている幅の空白に置き換える。</summary>
+    ''' <summary>表示セル範囲を切り出す。タブや一部だけ見える文字を空白に、ほかの制御文字を疑問符に置き換える。</summary>
     ''' <param name="text">切り出し元の文字列。</param>
     ''' <param name="start">開始セル位置。</param>
     ''' <param name="width">切り出す最大セル数。</param>
     ''' <param name="cells">出力した実際のセル数。</param>
     ''' <returns>描画用に整形した可視部分。</returns>
     Public Function Slice(text As String, start As Integer, width As Integer, ByRef cells As Integer) As String
+        ' 文字要素のセル位置と幅を計算し、切り出し範囲と重なる部分を描画用に整形する。
         Dim result As New StringBuilder()
         cells = 0
         If width = 0 Then Return ""
 
         For Each element In Elements(text)
+            ' 文字要素の表示セル範囲が切り出し範囲と重なっていなければスキップする。
             If element.Cell >= start + width Then Exit For
             Dim endCell = element.Cell + element.Width
             If endCell <= start Then Continue For
 
+            ' 切り出し範囲と重なる部分のセル数を求め、タブや制御文字は空白に置き換える。
             Dim visible = Math.Min(endCell, start + width) - Math.Max(start, element.Cell)
+
+            ' 文字要素の表示幅が切り出し範囲より大きい場合は、切り出し範囲の幅に合わせる。
             If element.Text = vbTab OrElse visible < element.Width Then
                 result.Append(" "c, visible)
             ElseIf Char.IsControl(element.Text(0)) Then
@@ -61,9 +67,14 @@ Friend Module Display
     Public Iterator Function Wrap(text As String, width As Integer) As IEnumerable(Of String)
         Dim start = 0
         Dim startCell = 0
+
+        ' 文字要素のセル位置と幅を計算し、折り返し幅を超える前に行を切り出す。
         For Each element In Elements(text)
             If element.Index > start AndAlso element.Cell + element.Width - startCell > width Then
+                ' 切り出す行の幅が折り返し幅を超えたら、行を返す。切り出し位置は文字要素の境界に揃える。
                 Yield text.Substring(start, element.Index - start)
+
+                ' 次の行の開始位置を更新する。次の行の開始セル位置は、折り返し幅を超えた文字要素の先頭セル位置。
                 start = element.Index
                 startCell = element.Cell
             End If
@@ -76,9 +87,12 @@ Friend Module Display
         Dim cell = 0
         Dim enumerator = StringInfo.GetTextElementEnumerator(text)
         While enumerator.MoveNext()
+            ' 文字要素の先頭の UTF-16 インデックスと、行頭からのセル位置、表示幅を返す。
             Dim element = enumerator.GetTextElement()
             Dim scalar = Char.ConvertToUtf32(element, 0)
             Dim width = CellWidth(scalar, cell)
+
+            ' 文字要素の先頭の UTF-16 インデックス、行頭からのセル位置、表示幅を返す。
             Yield (element, enumerator.ElementIndex, cell, width)
             cell += width
         End While

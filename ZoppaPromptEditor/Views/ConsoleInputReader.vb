@@ -87,7 +87,7 @@ Friend NotInheritable Class ConsoleInputReader
     End Function
 
     ''' <summary>
-    ''' 待機中の入力イベントをすべて読み、キー押下、ホイール、左ボタンの操作をそれぞれ通知する。
+    ''' 待機中の入力イベントを最大 MaxRecords 件読み、キー押下、ホイール、左ボタンの操作を通知する。
     ''' ホイールの通知値は行数で、負の値が上方向。マウス座標はコンソールバッファ上の位置。
     ''' </summary>
     ''' <param name="onKey">キー押下を受け取る処理。</param>

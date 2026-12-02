@@ -72,7 +72,7 @@ Friend Module Utf8Text
         Return cell
     End Function
 
-    ''' <summary>表示セル位置を含む文字の先頭バイトオフセットを返す。行末を超える場合はバイト列の末尾。</summary>
+    ''' <summary>指定セルを占める文字要素の先頭バイトオフセットを返す。行末以降ならバイト列の末尾を返す。</summary>
     ''' <param name="bytes">UTF-8 のバイト列。</param>
     ''' <param name="targetCell">表示セル位置。</param>
     ''' <returns>その表示セル位置にある文字の先頭のバイトオフセット。</returns>
