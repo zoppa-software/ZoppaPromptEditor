@@ -114,6 +114,117 @@ Public Class EditorInputTests
     End Sub
 
     <Fact>
+    Public Sub SearchQueryMayContainSpaces()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "one two  three")
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.F, control:=True), 5)
+        For Each character In "two  three"
+            keyboard.Handle(Key(ConsoleKey.A, character), 5)
+        Next
+        keyboard.Handle(Key(ConsoleKey.Enter), 5)
+
+        Assert.NotNull(keyboard.SearchHighlights)
+        Assert.Equal(EditorResources.FormatText(EditorMessage.SearchResults, 1), keyboard.StatusMessage)
+        Assert.Equal((0, 4), keyboard.Cursor)
+    End Sub
+
+    <Fact>
+    Public Sub SearchFromTheStartLandsOnTheFirstMatchAndF3VisitsEachMatch()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "one two two")
+        buffer.Split(0, 11)
+        buffer.Insert(1, 0, "four two")
+        buffer.Split(1, 8)
+        buffer.Insert(2, 0, "six")
+        Dim keyboard As New EditorInput(buffer)
+        Assert.Equal((0, 0), keyboard.Cursor)
+        keyboard.Handle(Key(ConsoleKey.F, control:=True), 5)
+        For Each character In "two"
+            keyboard.Handle(Key(ConsoleKey.A, character), 5)
+        Next
+        keyboard.Handle(Key(ConsoleKey.Enter), 5)
+
+        Assert.Equal((0, 4), keyboard.Cursor)
+        keyboard.Handle(Key(ConsoleKey.F3), 5)
+        Assert.Equal((0, 8), keyboard.Cursor)
+        keyboard.Handle(Key(ConsoleKey.F3), 5)
+        Assert.Equal((1, 5), keyboard.Cursor)
+        keyboard.Handle(Key(ConsoleKey.F3), 5)
+        Assert.Equal((0, 4), keyboard.Cursor)
+    End Sub
+
+    <Fact>
+    Public Sub ControlNAndControlPMoveToTheNextAndPreviousMatch()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "one two two")
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.F, control:=True), 5)
+        For Each character In "two"
+            keyboard.Handle(Key(ConsoleKey.A, character), 5)
+        Next
+        keyboard.Handle(Key(ConsoleKey.Enter), 5)
+        Assert.Equal((0, 4), keyboard.Cursor)
+
+        keyboard.Handle(Key(ConsoleKey.N, control:=True), 5)
+        Assert.Equal((0, 8), keyboard.Cursor)
+        keyboard.Handle(Key(ConsoleKey.N, control:=True), 5)
+        Assert.Equal((0, 4), keyboard.Cursor)
+        keyboard.Handle(Key(ConsoleKey.P, control:=True), 5)
+        Assert.Equal((0, 8), keyboard.Cursor)
+        Assert.Equal("one two two", buffer.GetDisplayText(0))
+    End Sub
+
+    <Fact>
+    Public Sub FindAdjacentMatchesBruteForceFromEveryCharacterPosition()
+        Dim lines = {"ab ab aab", "日本日本ab", "", "xaxa", "abab"}
+        Dim queries = {"ab", "a", "日本", "aa", "b "}
+        Dim failures As New List(Of String)()
+
+        For Each query In queries
+            Dim buffer = Document.Open(Nothing)
+            For index = 0 To lines.Length - 1
+                buffer.Insert(index, 0, lines(index))
+                If index < lines.Length - 1 Then buffer.Split(index, Utf8Text.StrictUtf8.GetByteCount(lines(index)))
+            Next
+            Dim search As New EditorSearch(buffer, query)
+            Dim matchStarts As New List(Of (Row As Integer, Offset As Integer))()
+            For row = 0 To buffer.Count - 1
+                Dim bytes = Utf8Text.StrictUtf8.GetBytes(lines(row))
+                Dim queryBytes = Utf8Text.StrictUtf8.GetBytes(query)
+                For start = 0 To bytes.Length - queryBytes.Length
+                    If bytes.Skip(start).Take(queryBytes.Length).SequenceEqual(queryBytes) Then matchStarts.Add((row, start))
+                Next
+            Next
+
+            For row = 0 To buffer.Count - 1
+                Dim line = buffer(row)
+                Dim offset = 0
+                While offset <= line.Count
+                    Dim expected As (Row As Integer, Offset As Integer)? = Nothing
+                    Dim currentRow = row
+                    Dim currentOffset = offset
+                    Dim after = matchStarts.Where(Function(m) m.Row > currentRow OrElse (m.Row = currentRow AndAlso m.Offset > currentOffset)).ToList()
+                    If after.Count > 0 Then
+                        expected = after(0)
+                    ElseIf matchStarts.Count > 0 Then
+                        expected = matchStarts(0)
+                    End If
+                    Dim actual = search.FindAdjacent((row, offset), backward:=False)
+                    If Not expected.HasValue AndAlso actual.HasValue Then failures.Add($"'{query}' at {row}:{offset} expected none, got {actual.Value}")
+                    If expected.HasValue AndAlso (Not actual.HasValue OrElse actual.Value.Row <> expected.Value.Row OrElse actual.Value.ByteOffset <> expected.Value.Offset) Then
+                        failures.Add($"'{query}' at {row}:{offset} expected {expected.Value}, got {actual}")
+                    End If
+                    If offset = line.Count Then Exit While
+                    offset = Utf8Text.NextBoundary(line, offset)
+                End While
+            Next
+        Next
+
+        Assert.Empty(failures)
+    End Sub
+
+    <Fact>
     Public Sub F3AndShiftF3NavigateAndWrapWithoutLeavingTheEditor()
         Dim buffer = Document.Open(Nothing)
         buffer.Insert(0, 0, "日a日")
@@ -524,6 +635,64 @@ Public Class EditorInputTests
         Finally
             IO.File.Delete(path)
         End Try
+    End Sub
+
+    <Fact>
+    Public Sub MoveToRowKeepsColumnAndClampsToDocument()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "日本語")
+        buffer.Split(0, 9)
+        buffer.Insert(1, 0, "x")
+        buffer.Split(1, 1)
+        buffer.Insert(2, 0, "日本語")
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.RightArrow), 5)
+        keyboard.Handle(Key(ConsoleKey.RightArrow), 5)
+        Assert.Equal((0, 6), keyboard.Cursor)
+
+        keyboard.MoveToRow(1)
+        Assert.Equal((1, 1), keyboard.Cursor)
+        keyboard.MoveToRow(2)
+        Assert.Equal((2, 6), keyboard.Cursor)
+        keyboard.MoveToRow(99)
+        Assert.Equal((2, 6), keyboard.Cursor)
+        keyboard.MoveToRow(-5)
+        Assert.Equal((0, 6), keyboard.Cursor)
+    End Sub
+
+    <Fact>
+    Public Sub MouseDragSelectsFromThePressPointInEitherDirection()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "日本")
+        buffer.Split(0, 6)
+        buffer.Insert(1, 0, "語")
+        Dim keyboard As New EditorInput(buffer)
+
+        keyboard.SelectTo(0, 3, True)
+        Assert.Null(keyboard.SelectedRange)
+        keyboard.SelectTo(1, 3, False)
+        Assert.Equal((0, 3, 1, 3), keyboard.SelectedRange.Value)
+        keyboard.SelectTo(0, 0, False)
+        Assert.Equal((0, 0, 0, 3), keyboard.SelectedRange.Value)
+        Assert.Equal((0, 0), keyboard.Cursor)
+    End Sub
+
+    <Fact>
+    Public Sub ScrollHelpMovesOnlyTheHelpPage()
+        Dim buffer = Document.Open(Nothing)
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.Escape), 5)
+        For Each character In "help"
+            keyboard.Handle(Key(ConsoleKey.A, character), 5)
+        Next
+        keyboard.Handle(Key(ConsoleKey.Enter), 5)
+
+        Dim help = keyboard.ActiveHelp
+        Assert.NotNull(help)
+        Dim firstPage = help.GetPage(79, 5)
+        keyboard.ScrollHelp(1)
+        Assert.Equal(firstPage(1), help.GetPage(79, 5)(0))
+        Assert.Equal((0, 0), keyboard.Cursor)
     End Sub
 
     Private Shared Function Key(code As ConsoleKey, Optional character As Char = ChrW(0),

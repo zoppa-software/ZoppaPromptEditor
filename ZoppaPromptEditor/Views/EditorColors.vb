@@ -13,11 +13,13 @@ Friend NotInheritable Class EditorColors
     Public ReadOnly Property HighlightBackground As (Rgb As Integer, Fallback As ConsoleColor)
     Public ReadOnly Property HighlightForeground As ConsoleColor
     Public ReadOnly Property HighlightFallbackForeground As ConsoleColor
+    Public ReadOnly Property CommandBackground As (Rgb As Integer, Fallback As ConsoleColor)
 
     Public Sub New(settings As NameValueCollection)
         LineNumber = ReadColor(settings("LineNumberColor"), &HFFF2A8, ConsoleColor.Yellow)
         EmptyLineMarker = ReadColor(settings("EmptyLineMarkerColor"), &H244A99, ConsoleColor.DarkBlue)
         HighlightBackground = ReadColor(settings("HighlightBackgroundColor"), &HC7EBC5, ConsoleColor.Green)
+        CommandBackground = ReadColor(settings("CommandBackgroundColor"), &H404040, ConsoleColor.DarkGray)
         HighlightForeground = ContrastingForeground(HighlightBackground.Rgb)
         HighlightFallbackForeground = ContrastingForeground(ConsolePalette(CInt(HighlightBackground.Fallback)))
     End Sub

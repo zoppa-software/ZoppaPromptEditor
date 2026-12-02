@@ -96,7 +96,7 @@ Search
   The cursor moves to the first match at or after its current position.
   If there is no later match, the search wraps to the start.
   Highlights update as you edit.
-  Press F3 for the next match or Shift+F3 for the previous match.
+  Press F3 or Ctrl+N for the next match, and Shift+F3 or Ctrl+P for the previous match.
   Navigation wraps at the start or end of the document.
 
 Replace

@@ -13,6 +13,14 @@ Public Class EditorColorsTests
         Assert.Equal((&H244A99, ConsoleColor.DarkBlue), colors.EmptyLineMarker)
         Assert.Equal((&HC7EBC5, ConsoleColor.Green), colors.HighlightBackground)
         Assert.Equal(ConsoleColor.Black, colors.HighlightForeground)
+        Assert.Equal((&H404040, ConsoleColor.DarkGray), colors.CommandBackground)
+    End Sub
+
+    <Fact>
+    Public Sub ReadsTheCommandLineBackground()
+        Dim colors As New EditorColors(New NameValueCollection From {{"CommandBackgroundColor", "#202020"}})
+
+        Assert.Equal((&H202020, ConsoleColor.Black), colors.CommandBackground)
     End Sub
 
     <Fact>

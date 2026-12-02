@@ -88,6 +88,36 @@ Friend NotInheritable Class EditorInput
         End Get
     End Property
 
+    ''' <summary>
+    ''' ヘルプ表示中のみ、ヘルプの表示位置を移動する。
+    ''' </summary>
+    Public Sub ScrollHelp(lines As Integer)
+        If help IsNot Nothing Then help.Scroll(lines)
+    End Sub
+
+    ''' <summary>
+    ''' 列位置を保ったまま、指定行へカーソルを移動する。行番号は文書内に丸める。
+    ''' </summary>
+    Public Sub MoveToRow(target As Integer)
+        preferredCell = If(preferredCell, Utf8Text.CellAtOffset(document(row), byteOffset))
+        row = Clamp(target, 0, document.Count - 1)
+        byteOffset = Utf8Text.OffsetAtCell(document(row), preferredCell.Value)
+    End Sub
+
+    ''' <summary>
+    ''' マウスの左ボタンによる選択。begin が True なら押下位置から選択を始め、False ならドラッグで選択の終点を動かす。
+    ''' </summary>
+    Public Sub SelectTo(targetRow As Integer, targetOffset As Integer, begin As Boolean)
+        If begin Then
+            MoveCursor((targetRow, targetOffset))
+            selectionAnchor = Cursor
+        Else
+            row = targetRow
+            byteOffset = targetOffset
+            preferredCell = Nothing
+        End If
+    End Sub
+
     Public Sub Handle(key As ConsoleKeyInfo, pageHeight As Integer)
         If help IsNot Nothing Then
             Select Case key.Key
@@ -139,8 +169,7 @@ Friend NotInheritable Class EditorInput
         End If
 
         If key.Key = ConsoleKey.F3 AndAlso (key.Modifiers And (ConsoleModifiers.Control Or ConsoleModifiers.Alt)) = 0 Then
-            Dim target = highlights?.FindAdjacent(Cursor, (key.Modifiers And ConsoleModifiers.Shift) <> 0)
-            If target.HasValue Then MoveCursor(target.Value)
+            MoveToAdjacentMatch((key.Modifiers And ConsoleModifiers.Shift) <> 0)
             Return
         End If
 
@@ -182,6 +211,12 @@ Friend NotInheritable Class EditorInput
                 Case ConsoleKey.Q
                     Execute("q")
                     Return
+                Case ConsoleKey.N
+                    MoveToAdjacentMatch(backward:=False)
+                    Return
+                Case ConsoleKey.P
+                    MoveToAdjacentMatch(backward:=True)
+                    Return
             End Select
         End If
 
@@ -216,9 +251,7 @@ Friend NotInheritable Class EditorInput
         End Select
 
         If distance <> 0 Then
-            preferredCell = If(preferredCell, Utf8Text.CellAtOffset(document(row), byteOffset))
-            row = Clamp(row + distance, 0, document.Count - 1)
-            byteOffset = Utf8Text.OffsetAtCell(document(row), preferredCell.Value)
+            MoveToRow(row + distance)
             Return
         End If
 
@@ -426,6 +459,14 @@ Friend NotInheritable Class EditorInput
         If result.Target.HasValue Then MoveCursor(result.Target.Value)
         message = If(result.Count = 0, EditorResources.GetText(EditorMessage.SearchNoMatches),
                      EditorResources.FormatText(EditorMessage.SearchResults, result.Count))
+    End Sub
+
+    ''' <summary>
+    ''' 検索結果の次(または前)の一致へカーソルを移す。検索していないときは何もしない。
+    ''' </summary>
+    Private Sub MoveToAdjacentMatch(backward As Boolean)
+        Dim target = highlights?.FindAdjacent(Cursor, backward)
+        If target.HasValue Then MoveCursor(target.Value)
     End Sub
 
     Private Sub MoveCursor(target As (Row As Integer, ByteOffset As Integer))

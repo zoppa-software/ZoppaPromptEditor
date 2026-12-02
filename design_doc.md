@@ -16,10 +16,11 @@ zpe は、Windows の対話型コンソールで動作する VB.NET のテキス
 | [EditorSearch](ZoppaPromptEditor/Models/EditorSearch.vb)、[Utf8Pattern](ZoppaPromptEditor/Models/Utf8Pattern.vb) | 本文中の一致範囲と移動先の計算、検索と一括置換で共有する UTF-8 の照合 |
 | [Utf8Text](ZoppaPromptEditor/Models/Utf8Text.vb)、[Display](ZoppaPromptEditor/Views/Display.vb) | UTF-8 上の文字境界、表示セルとの座標変換、描画用の切り出しと折り返し |
 | [ConsoleRenderer](ZoppaPromptEditor/Views/ConsoleRenderer.vb)、[WindowsConsoleMode](ZoppaPromptEditor/Views/WindowsConsoleMode.vb) | 変更行の描画、カーソル配置、Windows コンソールの入出力モード |
-| [EditorColors](ZoppaPromptEditor/Views/EditorColors.vb) | `zpe.exe.config` から行番号・`~`・強調表示の色を読み込む |
+| [ConsoleInputReader](ZoppaPromptEditor/Views/ConsoleInputReader.vb) | コンソールの入力バッファを直接読み、キー押下、マウスホイール、左ボタンの押下とドラッグを取り出す |
+| [EditorColors](ZoppaPromptEditor/Views/EditorColors.vb) | `zpe.exe.config` から行番号・`~`・強調表示・コマンド入力行の背景色を読み込む |
 | [EditorHelp](ZoppaPromptEditor/ViewModels/EditorHelp.vb)、[EditorResources](ZoppaPromptEditor/Resources/EditorResources.vb) | ヘルプの表示範囲とスクロール、表示言語に応じたリソースの取得 |
 
-`Program.Main` が文書を開いて `Editor.Run` を開始します。入力ループは `Console.ReadKey` で取得したキーを `EditorInput.Handle` に渡します。`Editor` は確定した状態を参照して次の画面を描画します。ウィンドウの寸法が変わったときも描画を更新します。
+`Program.Main` が文書を開いて `Editor.Run` を開始します。入力ループは `ConsoleInputReader` でコンソールの入力バッファを直接読み、キー押下を `EditorInput.Handle` に渡します。マウスホイールは表示位置を動かし、カーソルが画面外に出た場合のみ画面内の行へ寄せます。左ボタンの押下とドラッグは画面座標を文書の行と桁に変換し、`EditorInput.SelectTo` で範囲選択に使います。ヘルプ表示中はヘルプのページを動かします。`Editor` は確定した状態を参照して次の画面を描画します。ウィンドウの寸法が変わったときも描画を更新します。
 
 ## 文書と編集履歴
 
@@ -31,7 +32,7 @@ zpe は、Windows の対話型コンソールで動作する VB.NET のテキス
 ## コマンド、検索、表示
 
 - Esc で最下行のコマンド入力を開始します。Ctrl+O／S／F／G／H はそれぞれ `:open`、`:save`、`:search`、`:go`、`:replace` を入力欄に入れます。Enter で `EditorCommands.Execute` を呼び、結果に応じて文書、カーソル、行番号表示などを更新します。`:help` は上下でスクロールし、Esc で編集に戻ります。
-- `:search` は各行の生の UTF-8 バイト列を大文字・小文字を区別して照合し、一致箇所を本文中で強調表示します。検索結果は行のバイト配列をキーにキャッシュします。編集で行の配列が置き換わると、その行の一致範囲を計算し直します。F3／Shift+F3 は一致箇所を前後にたどり、文書の端で折り返します。
+- `:search` は各行の生の UTF-8 バイト列を大文字・小文字を区別して照合し、一致箇所を本文中で強調表示します。検索結果は行のバイト配列をキーにキャッシュします。編集で行の配列が置き換わると、その行の一致範囲を計算し直します。F3／Shift+F3 は一致箇所を前後にたどり、文書の端で折り返します。F3 が届かない端末のために、Ctrl+N／Ctrl+P も同じ動作にしています。
 - `:replace` は重複しない一致を文書全体で置換します。変更する行を先に組み立ててから、1件の編集として適用します。二重引用符で空白を含む引数を指定でき、置換後に `""` を渡すと一致した文字列を削除します。
 - `Editor` は表示対象の行を描画時に文字列へ変換します。行番号の欄と本文の表示セルは別に計算し、横スクロール、タブ、選択範囲、検索の強調表示を本文の座標で処理します。`ConsoleRenderer` は前回と比較して変化した行だけを書き込みます。仮想端末出力を利用できる場合は、行の更新とカーソルの移動をまとめて送ります。
 

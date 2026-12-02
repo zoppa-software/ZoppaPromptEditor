@@ -9,7 +9,8 @@ Friend NotInheritable Class ConsoleRenderer
     Private ReadOnly colors As EditorColors
     Private ReadOnly highlightStart As String
     Private view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer)
-    Private displayedRows As (Prefix As String, Color As (Rgb As Integer, Fallback As ConsoleColor)?, Body As String)()
+    Private displayedRows As (Prefix As String, Color As (Rgb As Integer, Fallback As ConsoleColor)?,
+                              Background As (Rgb As Integer, Fallback As ConsoleColor)?, Body As String)()
     Private displayedCursor As (Column As Integer, Row As Integer)?
 
     Public Sub New(colors As EditorColors)
@@ -30,16 +31,24 @@ Friend NotInheritable Class ConsoleRenderer
     Public Sub WriteRow(text As String, row As Integer, scroll As Integer,
                         Optional highlights As IEnumerable(Of (Start As Integer, [End] As Integer)) = Nothing,
                         Optional prefix As String = "",
-                        Optional prefixColor As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing)
+                        Optional prefixColor As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing,
+                        Optional background As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing)
         Dim width = view.Width - 1 - prefix.Length
         Dim body = FormatRow(text, scroll, width, highlights)
         If prefix.Length = 0 Then prefixColor = Nothing
-        Dim styledRow = (Prefix:=prefix, Color:=prefixColor, Body:=body)
+        Dim styledRow = (Prefix:=prefix, Color:=prefixColor, Background:=background, Body:=body)
         If displayedRows(row).Equals(styledRow) Then Return
 
         Dim parts = body.Split(ChrW(27))
         If consoleMode.Enabled Then
             AppendCursor(0, row)
+            ' 行の背景は行全体に掛ける。強調表示の後も背景を保つため、通常部分の切り替えにも背景を含める。
+            Dim plainStyle = ChrW(27) & "[39;49m"
+            If background.HasValue Then
+                Dim backgroundStyle = RgbSequence(background.Value.Rgb, 48)
+                plainStyle = ChrW(27) & "[39m" & backgroundStyle
+                pending.Append(backgroundStyle)
+            End If
             If prefixColor.HasValue Then
                 pending.Append(RgbSequence(prefixColor.Value.Rgb, 38)).Append(prefix).Append(ChrW(27)).Append("[39m")
             Else
@@ -47,30 +56,36 @@ Friend NotInheritable Class ConsoleRenderer
             End If
             For index = 0 To parts.Length - 1
                 If index > 0 Then
-                    pending.Append(If(index Mod 2 = 1, highlightStart, ChrW(27) & "[39;49m"))
+                    pending.Append(If(index Mod 2 = 1, highlightStart, plainStyle))
                 End If
                 pending.Append(parts(index))
             Next
+            If background.HasValue Then
+                ' 行末まで現在の背景色で消去してから、背景色を既定に戻す。
+                pending.Append(ChrW(27)).Append("[K").Append(ChrW(27)).Append("[49m")
+            End If
         Else
             Console.SetCursorPosition(view.Left, view.Top + row)
             WritePrefix(prefix, prefixColor)
-            If parts.Length = 1 Then
-                Console.Write(body)
-            Else
-                Dim foreground = Console.ForegroundColor
-                Dim background = Console.BackgroundColor
-                Try
+            Dim foreground = Console.ForegroundColor
+            Dim originalBackground = Console.BackgroundColor
+            Try
+                If background.HasValue Then Console.BackgroundColor = background.Value.Fallback
+                If parts.Length = 1 Then
+                    Console.Write(body)
+                Else
                     For index = 0 To parts.Length - 1
                         Dim marked = index Mod 2 = 1
                         Console.ForegroundColor = If(marked, colors.HighlightFallbackForeground, foreground)
-                        Console.BackgroundColor = If(marked, colors.HighlightBackground.Fallback, background)
+                        Console.BackgroundColor = If(marked, colors.HighlightBackground.Fallback,
+                                                     If(background.HasValue, background.Value.Fallback, originalBackground))
                         Console.Write(parts(index))
                     Next
-                Finally
-                    Console.ForegroundColor = foreground
-                    Console.BackgroundColor = background
-                End Try
-            End If
+                End If
+            Finally
+                Console.ForegroundColor = foreground
+                Console.BackgroundColor = originalBackground
+            End Try
         End If
 
         displayedRows(row) = styledRow

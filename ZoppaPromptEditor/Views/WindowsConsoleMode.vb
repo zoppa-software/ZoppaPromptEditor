@@ -11,6 +11,9 @@ Friend NotInheritable Class WindowsConsoleMode
     Private Const VirtualTerminalInput As UInteger = &H200UI
     Private Const ProcessedOutput As UInteger = &H1UI
     Private Const VirtualTerminalOutput As UInteger = &H4UI
+    Private Const EnableMouseInput As UInteger = &H10UI
+    Private Const QuickEditMode As UInteger = &H40UI
+    Private Const ExtendedFlags As UInteger = &H80UI
 
     Private ReadOnly handle As IntPtr
     Private ReadOnly originalMode As UInteger
@@ -27,7 +30,9 @@ Friend NotInheritable Class WindowsConsoleMode
 
     Public Shared Function ForEditorInput() As WindowsConsoleMode
         ' Line input makes the console host consume Ctrl+S as Pause.
-        Return New WindowsConsoleMode(StandardInput, 0UI, ProcessedInput Or LineInput Or EchoInput Or VirtualTerminalInput)
+        ' Mouse input is enabled for the wheel; QuickEdit is disabled because it would consume mouse events.
+        Return New WindowsConsoleMode(StandardInput, EnableMouseInput Or ExtendedFlags,
+                                      ProcessedInput Or LineInput Or EchoInput Or VirtualTerminalInput Or QuickEditMode)
     End Function
 
     Public Shared Function ForVirtualTerminalOutput() As WindowsConsoleMode
