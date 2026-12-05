@@ -11,8 +11,9 @@ Public Class EditorColorsTests
 
         Assert.Equal((&HFFF2A8, ConsoleColor.Yellow), colors.LineNumber)
         Assert.Equal((&H244A99, ConsoleColor.DarkBlue), colors.EmptyLineMarker)
-        Assert.Equal((&HC7EBC5, ConsoleColor.Green), colors.HighlightBackground)
-        Assert.Equal(ConsoleColor.Black, colors.HighlightForeground)
+        Assert.Equal((&HFF00, ConsoleColor.Green), colors.HighlightForeground)
+        Assert.Equal((&H6400, ConsoleColor.DarkGreen), colors.HighlightBackground)
+        Assert.Equal((&H2D2D2D, ConsoleColor.DarkGray), colors.CursorLineBackground)
         Assert.Equal((&H404040, ConsoleColor.DarkGray), colors.CommandBackground)
     End Sub
 
@@ -28,15 +29,13 @@ Public Class EditorColorsTests
         Dim settings As New NameValueCollection From {
             {"LineNumberColor", " #ff0000 "},
             {"EmptyLineMarkerColor", "#00FF00"},
-            {"HighlightBackgroundColor", "#000080"}
+            {"HighlightForegroundColor", "#000080"}
         }
         Dim colors As New EditorColors(settings)
 
         Assert.Equal((&HFF0000, ConsoleColor.Red), colors.LineNumber)
         Assert.Equal((&HFF00, ConsoleColor.Green), colors.EmptyLineMarker)
-        Assert.Equal((&H80, ConsoleColor.DarkBlue), colors.HighlightBackground)
-        Assert.Equal(ConsoleColor.White, colors.HighlightForeground)
-        Assert.Equal(ConsoleColor.White, colors.HighlightFallbackForeground)
+        Assert.Equal((&H80, ConsoleColor.DarkBlue), colors.HighlightForeground)
         Assert.Equal((&H779AE3, ConsoleColor.Gray), colors.SelectionBackground)
         Assert.Equal((&H0, ConsoleColor.Black), colors.SelectionForeground)
     End Sub

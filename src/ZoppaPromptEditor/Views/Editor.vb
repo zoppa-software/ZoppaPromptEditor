@@ -102,33 +102,28 @@ Friend NotInheritable Class Editor
     Private Sub MouseSelect(action As ConsoleInputReader.MouseAction, screenX As Integer, screenY As Integer,
                             view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer),
                             displayedTopRow As Integer, extend As Boolean)
-        ' ヘルプ表示中とコマンド入力中は本文のマウス選択を受け付けない。
-        If keyboard.ActiveHelp IsNot Nothing OrElse keyboard.CommandText IsNot Nothing Then
+        If action = ConsoleInputReader.MouseAction.Up OrElse
+            keyboard.ActiveHelp IsNot Nothing OrElse keyboard.CommandText IsNot Nothing Then
             StopDrag()
             Return
         End If
 
-        Select Case action
-            Case ConsoleInputReader.MouseAction.Down
-                ' 本文の外で押した場合は選択を始めない。
-                dragScreenX = screenX
-                dragScreenY = screenY
-                dragging = screenY - view.Top >= 0 AndAlso screenY - view.Top < view.Height - 1
-                If dragging Then
-                    SelectDragPoint(view, displayedTopRow, begin:=True, extend:=extend)
-                Else
-                    StopDrag()
-                End If
-
-            Case ConsoleInputReader.MouseAction.Drag
-                ' ドラッグ中に本文の外に出た場合は、選択を続けつつ自動スクロールする。
-                If Not dragging Then Return
-                dragScreenX = screenX
-                dragScreenY = screenY
-                SelectDragPoint(view, displayedTopRow, begin:=False)
-            Case Else
+        Dim begin = action = ConsoleInputReader.MouseAction.Down
+        If begin Then
+            ' 本文内で押したときだけ選択を始める。
+            Dim screenRow = screenY - view.Top
+            If screenRow < 0 OrElse screenRow >= view.Height - 1 Then
                 StopDrag()
-        End Select
+                Return
+            End If
+            dragging = True
+        ElseIf Not dragging Then
+            Return
+        End If
+
+        dragScreenX = screenX
+        dragScreenY = screenY
+        SelectDragPoint(view, displayedTopRow, begin, extend:=begin AndAlso extend)
     End Sub
 
     ''' <summary>ドラッグ中の画面座標を文書の行と桁に変換して選択する。本文の外にある間は、その方向を自動スクロールの向きとして記録する。</summary>
@@ -270,6 +265,7 @@ Friend NotInheritable Class Editor
             cursorColumn >= gutterWidth AndAlso cursorColumn <= width
 
         Dim selection = keyboard.SelectedRange
+        Dim command = keyboard.CommandText
         For screenRow = 0 To bodyHeight - 1
             Dim documentRow = topRow + screenRow
             If documentRow >= document.Count Then
@@ -279,16 +275,15 @@ Friend NotInheritable Class Editor
                 Continue For
             End If
 
-            ' 選択中は選択範囲を強調し、通常時は検索の一致範囲を強調する。
-            Dim ranges = If(selection.HasValue, SelectionCells(document, documentRow, selection.Value),
-                            highlights?.HighlightCells(documentRow))
+            Dim selectedCells = If(selection.HasValue, SelectionCells(document, documentRow, selection.Value), Nothing)
             Dim prefix = If(gutterWidth = 0, "", (documentRow + 1).ToString(CultureInfo.InvariantCulture).PadLeft(gutterWidth - 1) & " ")
-            renderer.WriteRow(document.GetDisplayText(documentRow), screenRow, leftCell, ranges, prefix,
-                              colors.LineNumber, selected:=selection.HasValue)
+            Dim background As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing
+            If cursorVisible AndAlso documentRow = row AndAlso command Is Nothing Then background = colors.CursorLineBackground
+            renderer.WriteRow(document.GetDisplayText(documentRow), screenRow, leftCell, highlights?.HighlightCells(documentRow),
+                              prefix, colors.LineNumber, background, selection:=selectedCells)
         Next
 
         ' コマンド入力中は最下行にプロンプトを表示し、入力末尾が見える位置まで横スクロールする。
-        Dim command = keyboard.CommandText
         If command IsNot Nothing Then
             Dim prompt = ":" & command
             Dim promptWidth = Display.Width(prompt)
@@ -331,14 +326,14 @@ Friend NotInheritable Class Editor
     ''' <returns>開始を含み終了を含まないセル区間。対象行が選択外なら Nothing。</returns>
     Private Shared Function SelectionCells(document As Document, row As Integer,
                                            selection As (StartRow As Integer, StartOffset As Integer, EndRow As Integer, EndOffset As Integer)
-                                           ) As IEnumerable(Of (Start As Integer, [End] As Integer))
+                                           ) As (Start As Integer, [End] As Integer)?
         If row < selection.StartRow OrElse row > selection.EndRow Then Return Nothing
 
         Dim line = document(row)
         Dim start = If(row = selection.StartRow, Utf8Text.CellAtOffset(line, selection.StartOffset), 0)
         Dim finish = If(row = selection.EndRow, Utf8Text.CellAtOffset(line, selection.EndOffset),
                         Utf8Text.CellAtOffset(line, line.Count) + 1)
-        Return {(start, finish)}
+        Return (start, finish)
     End Function
 
 End Class

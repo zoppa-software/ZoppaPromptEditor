@@ -32,7 +32,7 @@ src\ZoppaPromptEditor\bin\Release\net48\zpe.exe --help
 | --- | --- | --- |
 | `LineNumberColor` | `:no on` で表示する行番号 | `#FFF2A8`（淡い黄色） |
 | `EmptyLineMarkerColor` | 文書末尾より下の `~` | `#244A99`（濃い青） |
-| `HighlightBackgroundColor` | 検索一致箇所の背景 | `#C7EBC5`（淡い緑） |
+| `HighlightForegroundColor` | 検索一致箇所の文字色 | `#00FF00`（緑） |
 | `CommandBackgroundColor` | コマンド欄と状態欄の背景 | `#404040`（濃いグレー） |
 
 値が空または無効な場合は既定色を使います。仮想端末出力を使えない場合は、コンソールの16色で表示します。

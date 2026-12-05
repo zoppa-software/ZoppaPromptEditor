@@ -22,27 +22,25 @@ Friend NotInheritable Class EditorColors
     ''' <summary>選択範囲の前景色。</summary>
     Public ReadOnly Property SelectionForeground As (Rgb As Integer, Fallback As ConsoleColor) = (&H0, ConsoleColor.Black)
 
-    ''' <summary>検索結果に使う強調背景色。</summary>
-    Public ReadOnly Property HighlightBackground As (Rgb As Integer, Fallback As ConsoleColor)
+    ''' <summary>Microsoft Edit の内蔵パレットで黒に半透明の灰色を重ねたカーソル行の背景色。</summary>
+    Public ReadOnly Property CursorLineBackground As (Rgb As Integer, Fallback As ConsoleColor) = (&H2D2D2D, ConsoleColor.DarkGray)
 
-    ''' <summary>RGB の強調背景に合わせた前景色。</summary>
-    Public ReadOnly Property HighlightForeground As ConsoleColor
+    ''' <summary>検索結果の前景色。</summary>
+    Public ReadOnly Property HighlightForeground As (Rgb As Integer, Fallback As ConsoleColor)
 
-    ''' <summary>標準コンソール色の強調背景に合わせた前景色。</summary>
-    Public ReadOnly Property HighlightFallbackForeground As ConsoleColor
+    ''' <summary>検索結果の背景色。</summary>
+    Public ReadOnly Property HighlightBackground As (Rgb As Integer, Fallback As ConsoleColor) = (&H6400, ConsoleColor.DarkGreen)
 
     ''' <summary>最下行に使う背景色。</summary>
     Public ReadOnly Property CommandBackground As (Rgb As Integer, Fallback As ConsoleColor)
 
-    ''' <summary>設定を読み取り、表示要素の色と強調時の前景色を決める。</summary>
+    ''' <summary>設定を読み取り、表示要素の色を決める。</summary>
     ''' <param name="settings">アプリケーションの配色設定。</param>
     Public Sub New(settings As NameValueCollection)
         LineNumber = ReadColor(settings("LineNumberColor"), &HFFF2A8, ConsoleColor.Yellow)
         EmptyLineMarker = ReadColor(settings("EmptyLineMarkerColor"), &H244A99, ConsoleColor.DarkBlue)
-        HighlightBackground = ReadColor(settings("HighlightBackgroundColor"), &HC7EBC5, ConsoleColor.Green)
+        HighlightForeground = ReadColor(settings("HighlightForegroundColor"), &HFF00, ConsoleColor.Green)
         CommandBackground = ReadColor(settings("CommandBackgroundColor"), &H404040, ConsoleColor.DarkGray)
-        HighlightForeground = ContrastingForeground(HighlightBackground.Rgb)
-        HighlightFallbackForeground = ContrastingForeground(ConsolePalette(CInt(HighlightBackground.Fallback)))
     End Sub
 
     ''' <summary>アプリケーション設定から配色を作る。設定が読めない場合は既定色を使う。</summary>
@@ -52,15 +50,6 @@ Friend NotInheritable Class EditorColors
         Catch ex As ConfigurationErrorsException
             Return New EditorColors(New NameValueCollection())
         End Try
-    End Function
-
-    ''' <summary>背景の明るさから黒または白の前景色を選ぶ。</summary>
-    Private Shared Function ContrastingForeground(rgb As Integer) As ConsoleColor
-        Dim red = (rgb >> 16) And &HFF
-        Dim green = (rgb >> 8) And &HFF
-        Dim blue = rgb And &HFF
-        Dim brightness = 299 * red + 587 * green + 114 * blue
-        Return If(brightness >= 128000, ConsoleColor.Black, ConsoleColor.White)
     End Function
 
     ''' <summary>設定値を RGB と標準コンソール色に変換し、無効な値には既定色を使う。</summary>

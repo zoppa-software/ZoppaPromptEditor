@@ -1,6 +1,30 @@
 Imports Xunit
 
 Public Class DisplayTests
+    <Fact>
+    Public Sub RowKeepsSearchColorsInsideAndOutsideTheSelection()
+        Dim matches As (Integer, Integer)() = {(2, 4), (7, 9)}
+        Dim row = ConsoleRenderer.FormatRow("abcdefghij", 0, 10, matches, (0, 6))
+
+        Assert.Equal({"", "sab", "hcd", "sef", "pg", "hhi", "pj"}, row.Split(ChrW(27)))
+    End Sub
+
+    <Fact>
+    Public Sub RowClipsSelectedWideTextAndResetsColorAtTheRightEdge()
+        Dim matches As (Integer, Integer)() = {(2, 3)}
+        Dim row = ConsoleRenderer.FormatRow("日a語", 1, 4, matches, (0, 5))
+
+        Assert.Equal({"", "s ", "ha", "s語", "p"}, row.Split(ChrW(27)))
+    End Sub
+
+    <Fact>
+    Public Sub SearchMatchKeepsItsBackgroundAcrossSelectionBoundaries()
+        Dim matches As (Integer, Integer)() = {(0, 5)}
+        Dim row = ConsoleRenderer.FormatRow("abcde", 0, 5, matches, (1, 4))
+
+        Assert.Equal({"", "habcde", "p"}, row.Split(ChrW(27)))
+    End Sub
+
     <Theory>
     <InlineData("", 0)>
     <InlineData("abc", 3)>

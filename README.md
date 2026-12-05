@@ -32,7 +32,7 @@ Edit `appSettings` in `zpe.exe.config` using `#RRGGBB` values, then restart zpe.
 | --- | --- | --- |
 | `LineNumberColor` | Line numbers displayed by `:no on` | `#FFF2A8` |
 | `EmptyLineMarkerColor` | The `~` markers below the end of the document | `#244A99` |
-| `HighlightBackgroundColor` | Search highlight background | `#C7EBC5` |
+| `HighlightForegroundColor` | Search match text | `#00FF00` |
 | `CommandBackgroundColor` | Command and status bar background | `#404040` |
 
 Missing or invalid values use the defaults. Terminals without virtual terminal output use the standard 16 console colors.
