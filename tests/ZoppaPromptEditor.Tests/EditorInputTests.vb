@@ -789,6 +789,16 @@ Public Class EditorInputTests
         Assert.Equal((0, 0), keyboard.Cursor)
     End Sub
 
+    <Theory>
+    <InlineData(&H0, False)>
+    <InlineData(&H1, False)>
+    <InlineData(&H4, True)>
+    <InlineData(&H8, True)>
+    <InlineData(&H10, True)>
+    Public Sub MouseSelectionRecognizesShiftAndEitherControlKey(controlState As Integer, expected As Boolean)
+        Assert.Equal(expected, ConsoleInputReader.ExtendsMouseSelection(controlState))
+    End Sub
+
     <Fact>
     Public Sub ScrollHelpMovesOnlyTheHelpPage()
         Dim buffer = Document.Open(Nothing)

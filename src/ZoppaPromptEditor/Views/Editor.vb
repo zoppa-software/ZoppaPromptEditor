@@ -98,7 +98,7 @@ Friend NotInheritable Class Editor
     ''' <param name="screenY">コンソールバッファ上の行。</param>
     ''' <param name="view">現在のウィンドウの原点と寸法。</param>
     ''' <param name="displayedTopRow">描画済みの本文の先頭行。</param>
-    ''' <param name="extend">Shift キーが押された状態でのクリック。</param>
+    ''' <param name="extend">Shift または Ctrl キーが押された状態でのクリック。</param>
     Private Sub MouseSelect(action As ConsoleInputReader.MouseAction, screenX As Integer, screenY As Integer,
                             view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer),
                             displayedTopRow As Integer, extend As Boolean)
@@ -135,7 +135,7 @@ Friend NotInheritable Class Editor
     ''' <param name="view">現在のウィンドウの原点と寸法。</param>
     ''' <param name="firstRow">座標変換に使う本文の先頭行。</param>
     ''' <param name="begin">選択範囲の開始操作なら True。</param>
-    ''' <param name="extend">Shift＋クリックで選択を広げる場合は True。</param>
+    ''' <param name="extend">修飾キー付きのクリックで選択を広げる場合は True。</param>
     Private Sub SelectDragPoint(view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer),
                                 firstRow As Integer, begin As Boolean, Optional extend As Boolean = False)
         Dim bodyHeight = view.Height - 1

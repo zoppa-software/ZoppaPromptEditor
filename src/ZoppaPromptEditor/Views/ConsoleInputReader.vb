@@ -93,7 +93,7 @@ Friend NotInheritable Class ConsoleInputReader
     ''' </summary>
     ''' <param name="onKey">キー押下を受け取る処理。</param>
     ''' <param name="onWheel">符号付きのスクロール行数を受け取る処理。</param>
-    ''' <param name="onMouse">左ボタン操作とコンソールバッファ座標を受け取る処理。</param>
+    ''' <param name="onMouse">左ボタン操作、コンソールバッファ座標、押下時に選択を拡張するかどうかを受け取る処理。</param>
     Public Sub Drain(onKey As Action(Of ConsoleKeyInfo), onWheel As Action(Of Integer),
                      onMouse As Action(Of MouseAction, Integer, Integer, Boolean))
         ' まとめて読み取る INPUT_RECORD の数を取得する。読み取り中に新しいイベントが追加されても、次回の呼び出しで処理する。
@@ -138,7 +138,7 @@ Friend NotInheritable Class ConsoleInputReader
 
         ' 左ボタンの押下状態が変化した場合は Down または Up を通知し、押下中にマウスが移動した場合は Drag を通知する。
         If pressed AndAlso Not leftDown Then
-            Dim extend = (Marshal.ReadInt32(record, MouseControlStateOffset) And ShiftPressed) <> 0
+            Dim extend = ExtendsMouseSelection(Marshal.ReadInt32(record, MouseControlStateOffset))
             onMouse(MouseAction.Down, x, y, extend)
         ElseIf pressed AndAlso (flags And MouseMoved) <> 0 Then
             onMouse(MouseAction.Drag, x, y, False)
@@ -147,6 +147,11 @@ Friend NotInheritable Class ConsoleInputReader
         End If
         leftDown = pressed
     End Sub
+
+    ''' <summary>Windows Terminal が Shift＋クリックを端末の選択に使う場合も、Ctrl＋クリックで本文の選択を拡張できる。</summary>
+    Friend Shared Function ExtendsMouseSelection(controlState As Integer) As Boolean
+        Return (controlState And (ShiftPressed Or CtrlPressed)) <> 0
+    End Function
 
     ''' <summary>仮想キー、文字、修飾キーの状態から ConsoleKeyInfo を作る。</summary>
     Private Shared Function ToKeyInfo(record As IntPtr) As ConsoleKeyInfo

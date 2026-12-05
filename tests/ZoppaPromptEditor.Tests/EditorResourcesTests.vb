@@ -1,4 +1,5 @@
 Imports System.Globalization
+Imports System.Reflection
 Imports Xunit
 
 Public Class EditorResourcesTests
@@ -25,7 +26,8 @@ Public Class EditorResourcesTests
             Assert.False(help.ShouldExit)
             Dim text = EditorResources.GetHelpText()
             Dim heading = If(cultureName = "ja-JP", "zpe（zoppa prompt editor）", "zpe (zoppa prompt editor)")
-            Dim versionLine = If(cultureName = "ja-JP", "バージョン: 1.0.0.1", "Version: 1.0.0.1")
+            Dim version = GetType(EditorMessage).Assembly.GetCustomAttribute(Of AssemblyInformationalVersionAttribute)().InformationalVersion
+            Dim versionLine = If(cultureName = "ja-JP", "バージョン: ", "Version: ") & version
             Assert.StartsWith(heading & vbLf & versionLine & vbLf, text.Replace(vbCrLf, vbLf))
             Assert.Contains(":help", text)
             Assert.Contains("Copyright © 2026 zoppa software", text)

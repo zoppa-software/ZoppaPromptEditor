@@ -43,6 +43,8 @@ Type to insert text. Use the arrow keys to move, Home and End to reach the start
 
 Press Ctrl+A to select the entire document, hold Shift while moving the cursor, or drag with the left mouse button. Dragging above or below the text area scrolls and extends the selection. Ctrl+C copies, Ctrl+X cuts, and Ctrl+V pastes. Typing or pasting replaces the selection. Press Backspace or Delete to remove it, or Esc to clear it.
 
+Use Ctrl+click to extend the editor selection to the clicked position, including after scrolling. Shift+click also works in console hosts that forward it. Windows Terminal uses Shift+click for its own text selection.
+
 Press Ctrl+Z to undo and Ctrl+Y to redo. A cut or multiline paste is one edit. Making a new edit after Undo clears the redo history.
 
 The bottom line shows the file name, the unsaved mark `[+]`, and the cursor position. Press Esc to open the command prompt, type after the colon, and press Enter. To cancel, clear the text with Backspace, then press Backspace or Enter while the prompt is empty.

@@ -108,6 +108,7 @@ Keys and commands
     Hold Shift while pressing an arrow key, Home, End, Page Up, or Page Down
     to select text. Press Esc to clear the selection.
     You can also select text by holding the left mouse button and dragging.
+    Ctrl+click extends the editor selection to the clicked position.
     Drag above or below the text area to scroll and extend the selection.
     Shortcuts
       Ctrl+A      Select the entire document
