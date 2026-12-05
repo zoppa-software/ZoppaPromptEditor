@@ -5,6 +5,7 @@
   <Folder Name="/ソリューション項目/">
     <File Path="docs/design.md" />
     <File Path="LICENSE" />
+    <File Path="README.ja.md" />
     <File Path="README.md" />
   </Folder>
   <Folder Name="/ソリューション項目/design/">
@@ -12,9 +13,8 @@
     <File Path="docs/design/viewmodels_report.md" />
     <File Path="docs/design/views_report.md" />
   </Folder>
-  <Project Path="installer/SetupProject.vdproj">
+  <Project Path="installer/SetupProject.vdproj" Type="Installer">
     <BuildDependency Project="src/ZoppaPromptEditor/ZoppaPromptEditor.vbproj" />
-    <Build Solution="Debug|*" Project="false" />
     <Build Solution="Release|*" />
   </Project>
   <Project Path="tests/ZoppaPromptEditor.Tests/ZoppaPromptEditor.Tests.vbproj" />
