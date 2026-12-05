@@ -9,7 +9,7 @@
   </data>
   <data name="StartupOptions" xml:space="preserve">
     <value>  --encode encoding  Open the file using the specified encoding
-  --macro macro-file Run one editor command per line at startup
+  --macro macro-file Run a macro before opening the editing screen
   --help, -h         Show this help
   Example  zpe --encode shift_jis "old notes.txt"
   Omit --encode or specify auto to use the BOM, or UTF-8 if absent.</value>
@@ -65,7 +65,7 @@ Overview
   Many keyboard shortcuts are similar to those in Notepad.
 
 Basic usage
-  Start: zpe [--encode encoding] [file]
+  Start: zpe [--encode encoding] [--macro macro-file] [file]
   Omit the file path to edit an untitled document.
   Type to insert text at the cursor.
   Press Esc, type a command after the colon, then press Enter to run it.
@@ -90,6 +90,20 @@ Startup examples
 Using this help
   Scroll with Up, Down, or the mouse wheel. Press Esc to return to editing.
 
+Startup macros
+  Run zpe --macro "startup.txt" "work-notes.txt" to open a document
+  and run a macro. Start each command on a new line in the UTF-8 file.
+  Blank lines between commands are skipped. The leading colon is optional.
+  This example appends two lines and saves the document.
+    :go $
+    :i "
+    First line
+    Second line with ""quotes"""
+    :save
+  On failure, zpe stops and reports the macro file and starting line.
+  Without an interactive console, zpe exits after running the macro.
+  Use :save or :sq to save changes made by the macro.
+
 Keys and commands
 
   Editing
@@ -107,6 +121,11 @@ Keys and commands
       Backspace at the start of a line joins it to the previous line.
       Delete at the end of a line joins it to the next line.
       Making a new edit after Undo clears the redo history.
+
+  Scrolling
+    Use the mouse wheel to move the view.
+    When the document extends beyond the text area, drag the thumb (|)
+    at the far right. Click above or below it to move one page.
 
   Selecting and copying
     Hold Shift while pressing an arrow key, Home, End, Page Up, or Page Down
@@ -143,6 +162,18 @@ Keys and commands
       :no on                   Show line numbers (the startup default)
       :no off                  Hide line numbers
       :open [encoding] file    Open an existing file
+
+  Inserting text and timestamps
+    :i text inserts the text after the first separating space.
+    If the argument begins with a double quote, use "" inside the quoted
+    text to insert one double quote. Macros preserve quoted line breaks.
+    Unquoted text ends at the end of the line and keeps spaces and quotes.
+    Pasting multiple lines into the interactive command prompt turns
+    line breaks into spaces.
+    :now inserts local date and time. The bundled format is yyyy-MM-dd HH:mm:ss.
+    To change it, set NowFormat under appSettings in zpe.exe.config.
+    A missing, blank, or invalid setting uses yyyyMMddHHmmss.
+    Press Ctrl+Z to undo an insertion.
 
   Search
     Type a query such as :search notes, then press Enter.

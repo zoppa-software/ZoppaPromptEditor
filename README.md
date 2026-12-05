@@ -128,7 +128,7 @@ Replacement is case-sensitive and processes non-overlapping matches. Quote argum
 | [docs/](docs/) | Design documentation |
 | [examples/](examples/) | [Sample text](examples/sample.txt) for trying the editor |
 
-To build the installer, open `ZoppaPromptEditor.slnx` in Visual Studio with the Microsoft Visual Studio Installer Projects extension and build the `Release` configuration. The build creates `installer/Release/SetupProject.msi` and `installer/Release/setup.exe`. These are build outputs suitable for attaching to a GitHub Release.
+To build the installer, open `ZoppaPromptEditor.slnx` in Visual Studio with the Microsoft Visual Studio Installer Projects extension and build the `Release` configuration. The build creates `installer/Release/zpe_installer.msi` and `installer/Release/setup.exe`. These are build outputs suitable for attaching to a GitHub Release.
 
 The [design document](docs/design.md) describes how the editor is organized and links to the detailed implementation reports (in Japanese).
 

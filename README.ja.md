@@ -134,7 +134,7 @@ F3 または Ctrl+N で次の一致箇所、Shift+F3 または Ctrl+P で前の�
 | [docs/](docs/) | 設計資料 |
 | [examples/](examples/) | 動作確認用の[サンプルテキスト](examples/sample.txt) |
 
-インストーラーを作成するには、Microsoft Visual Studio Installer Projects 拡張機能を入れた Visual Studio で `ZoppaPromptEditor.slnx` を開き、`Release` 構成をビルドします。生成される `installer/Release/SetupProject.msi` と `installer/Release/setup.exe` は GitHub Releases の添付ファイルとして配布できます。
+インストーラーを作成するには、Microsoft Visual Studio Installer Projects 拡張機能を入れた Visual Studio で `ZoppaPromptEditor.slnx` を開き、`Release` 構成をビルドします。生成される `installer/Release/zpe_installer.msi` と `installer/Release/setup.exe` は GitHub Releases の添付ファイルとして配布できます。
 
 実装の構成と詳細レポートは [設計書](docs/design.md) を参照してください。
 
