@@ -9,6 +9,12 @@ Friend NotInheritable Class ConsoleRenderer
     Private Const SearchRun As Char = "h"c
     Private Const SelectionRun As Char = "s"c
 
+    Public Enum ScrollbarCell
+        None
+        Track
+        Thumb
+    End Enum
+
     ''' <summary>仮想端末出力の有効化と復元を管理する。</summary>
     Private ReadOnly consoleMode As WindowsConsoleMode = WindowsConsoleMode.ForVirtualTerminalOutput()
 
@@ -27,7 +33,8 @@ Friend NotInheritable Class ConsoleRenderer
 
     ''' <summary>画面行ごとの接頭部、配色、整形済みの本文。</summary>
     Private displayedRows As (Prefix As String, Color As (Rgb As Integer, Fallback As ConsoleColor)?,
-                              Background As (Rgb As Integer, Fallback As ConsoleColor)?, Body As String)()
+                              Background As (Rgb As Integer, Fallback As ConsoleColor)?, Body As String,
+                              Scrollbar As ScrollbarCell, ScrollbarBackground As (Rgb As Integer, Fallback As ConsoleColor)?)()
 
     ''' <summary>最後に置いたウィンドウ内のカーソル位置。</summary>
     Private displayedCursor As (Column As Integer, Row As Integer)?
@@ -39,6 +46,10 @@ Friend NotInheritable Class ConsoleRenderer
         Me.colors = colors
         highlightStart = RgbSequence(colors.HighlightBackground.Rgb, 48) & RgbSequence(colors.HighlightForeground.Rgb, 38)
         selectionStart = RgbSequence(colors.SelectionBackground.Rgb, 48) & RgbSequence(colors.SelectionForeground.Rgb, 38)
+    End Sub
+
+    Public Sub RequestTerminalColors()
+        If consoleMode.Enabled Then Console.Write(ChrW(27) & "]10;?" & ChrW(7) & ChrW(27) & "]11;?" & ChrW(7))
     End Sub
 
     ''' <summary>新しいフレームを開始する。ウィンドウが変わった場合は前回の描画記録を初期化する。</summary>
@@ -61,12 +72,14 @@ Friend NotInheritable Class ConsoleRenderer
     ''' <param name="prefixColor">接頭部の前景色。</param>
     ''' <param name="background">行全体に適用する背景色。</param>
     ''' <param name="selection">本文内の選択セル範囲。終了位置は含まない。</param>
+    ''' <param name="scrollbar">ウィンドウの最右列に描くスクロールバーの1セル。</param>
     Public Sub WriteRow(text As String, row As Integer, scroll As Integer,
                         Optional highlights As IEnumerable(Of (Start As Integer, [End] As Integer)) = Nothing,
                         Optional prefix As String = "",
                         Optional prefixColor As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing,
                         Optional background As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing,
-                        Optional selection As (Start As Integer, [End] As Integer)? = Nothing)
+                        Optional selection As (Start As Integer, [End] As Integer)? = Nothing,
+                        Optional scrollbar As ScrollbarCell = ScrollbarCell.None)
         ' 表示幅に整形した行を作り、前回の出力と異なる場合だけ書き出す。
         Dim width = view.Width - 1 - prefix.Length
         Dim body = FormatRow(text, scroll, width, highlights, selection)
@@ -75,14 +88,17 @@ Friend NotInheritable Class ConsoleRenderer
         If prefix.Length = 0 Then prefixColor = Nothing
 
         ' 前回の出力と同じなら何もしない。前回の出力がない場合は、配列の要素が Nothing なので異なると判定される。
-        Dim styledRow = (Prefix:=prefix, Color:=prefixColor, Background:=background, Body:=body)
+        Dim scrollbarBackground As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing
+        If scrollbar <> ScrollbarCell.None Then scrollbarBackground = colors.CommandBackground
+        Dim styledRow = (Prefix:=prefix, Color:=prefixColor, Background:=background, Body:=body,
+                         Scrollbar:=scrollbar, ScrollbarBackground:=scrollbarBackground)
         If displayedRows(row).Equals(styledRow) Then Return
 
         Dim parts = body.Split(ChrW(27))
         If consoleMode.Enabled Then
-            AppendVirtualRow(row, prefix, prefixColor, background, parts)
+            AppendVirtualRow(row, prefix, prefixColor, background, parts, scrollbar, scrollbarBackground)
         Else
-            WriteConsoleRow(row, prefix, prefixColor, background, parts)
+            WriteConsoleRow(row, prefix, prefixColor, background, parts, scrollbar, scrollbarBackground)
         End If
 
         displayedRows(row) = styledRow
@@ -92,7 +108,8 @@ Friend NotInheritable Class ConsoleRenderer
     ''' <summary>仮想端末の制御シーケンスと本文をフレームのバッファに追加する。</summary>
     Private Sub AppendVirtualRow(row As Integer, prefix As String,
                                  prefixColor As (Rgb As Integer, Fallback As ConsoleColor)?,
-                                 background As (Rgb As Integer, Fallback As ConsoleColor)?, parts As String())
+                                 background As (Rgb As Integer, Fallback As ConsoleColor)?, parts As String(),
+                                 scrollbar As ScrollbarCell, scrollbarBackground As (Rgb As Integer, Fallback As ConsoleColor)?)
         AppendCursor(0, row)
         Dim plainStyle = ChrW(27) & "[39;49m"
         If background.HasValue Then
@@ -122,14 +139,20 @@ Friend NotInheritable Class ConsoleRenderer
         Next
 
         ' 前フレームで塗った最右列も、現在の背景色で消去する。
-        If background.HasValue OrElse displayedRows(row).Background.HasValue Then pending.Append(ChrW(27)).Append("[K")
+        If background.HasValue OrElse displayedRows(row).Background.HasValue OrElse
+            displayedRows(row).Scrollbar <> ScrollbarCell.None Then pending.Append(ChrW(27)).Append("[K")
         If background.HasValue Then pending.Append(ChrW(27)).Append("[49m")
+        If scrollbarBackground.HasValue Then
+            pending.Append(RgbSequence(scrollbarBackground.Value.Rgb, 48)).
+                Append(If(scrollbar = ScrollbarCell.Thumb, "|"c, " "c)).Append(ChrW(27)).Append("[49m")
+        End If
     End Sub
 
     ''' <summary>仮想端末が使えない場合に、標準コンソール色で行を描画する。</summary>
     Private Sub WriteConsoleRow(row As Integer, prefix As String,
                                 prefixColor As (Rgb As Integer, Fallback As ConsoleColor)?,
-                                background As (Rgb As Integer, Fallback As ConsoleColor)?, parts As String())
+                                background As (Rgb As Integer, Fallback As ConsoleColor)?, parts As String(),
+                                scrollbar As ScrollbarCell, scrollbarBackground As (Rgb As Integer, Fallback As ConsoleColor)?)
         Console.SetCursorPosition(view.Left, view.Top + row)
         WritePrefix(prefix, prefixColor)
 
@@ -154,6 +177,14 @@ Friend NotInheritable Class ConsoleRenderer
                 End Select
                 Console.Write(part.Substring(1))
             Next
+            If scrollbarBackground.HasValue Then
+                Console.ForegroundColor = foreground
+                Console.BackgroundColor = scrollbarBackground.Value.Fallback
+                Console.Write(If(scrollbar = ScrollbarCell.Thumb, "|"c, " "c))
+            ElseIf displayedRows(row).Scrollbar <> ScrollbarCell.None Then
+                Console.BackgroundColor = rowBackground
+                Console.Write(" "c)
+            End If
         Finally
             Console.ForegroundColor = foreground
             Console.BackgroundColor = originalBackground

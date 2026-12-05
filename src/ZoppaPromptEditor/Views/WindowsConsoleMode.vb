@@ -77,6 +77,41 @@ Friend NotInheritable Class WindowsConsoleMode
         Return New WindowsConsoleMode(StandardOutput, ProcessedOutput Or VirtualTerminalOutput, 0UI)
     End Function
 
+    Friend Shared Function ReadPalette() As (Palette As Integer(), Foreground As Integer, Background As Integer)
+        Dim info As New ScreenBufferInfo With {.Size = CUInt(Marshal.SizeOf(GetType(ScreenBufferInfo)))}
+        If Not GetConsoleScreenBufferInfoEx(GetStdHandle(StandardOutput), info) Then Return Nothing
+
+        ' COLORREF は下位バイトから赤、緑、青の順。
+        Dim palette(15) As Integer
+        For index = 0 To palette.Length - 1
+            Dim color = info.Colors(index)
+            palette(index) = CInt(((color And &HFFUI) << 16) Or (color And &HFF00UI) Or ((color >> 16) And &HFFUI))
+        Next
+        Return (palette, info.Attributes And &HF, (info.Attributes >> 4) And &HF)
+    End Function
+
+    <StructLayout(LayoutKind.Sequential)>
+    Private Structure ScreenBufferInfo
+        Public Size As UInteger
+        Public BufferSize As Integer
+        Public CursorPosition As Integer
+        Public Attributes As UShort
+        Public WindowLeft As Short
+        Public WindowTop As Short
+        Public WindowRight As Short
+        Public WindowBottom As Short
+        Public MaximumWidth As Short
+        Public MaximumHeight As Short
+        Public PopupAttributes As UShort
+        Public FullscreenSupported As Integer
+        <MarshalAs(UnmanagedType.ByValArray, SizeConst:=16)>
+        Public Colors As UInteger()
+    End Structure
+
+    <DllImport("kernel32.dll")>
+    Private Shared Function GetConsoleScreenBufferInfoEx(output As IntPtr, ByRef info As ScreenBufferInfo) As Boolean
+    End Function
+
     ''' <summary>モード変更に成功していた場合は変更前のモードに戻す。</summary>
     Public Sub Dispose() Implements IDisposable.Dispose
         If Enabled Then SetConsoleMode(handle, originalMode)

@@ -22,8 +22,18 @@ Friend NotInheritable Class EditorColors
     ''' <summary>選択範囲の前景色。</summary>
     Public ReadOnly Property SelectionForeground As (Rgb As Integer, Fallback As ConsoleColor) = (&H0, ConsoleColor.Black)
 
-    ''' <summary>Microsoft Edit の内蔵パレットで黒に半透明の灰色を重ねたカーソル行の背景色。</summary>
-    Public ReadOnly Property CursorLineBackground As (Rgb As Integer, Fallback As ConsoleColor) = (&H2D2D2D, ConsoleColor.DarkGray)
+    Private cursorBackground As (Rgb As Integer, Fallback As ConsoleColor) = (&H2D2D2D, ConsoleColor.DarkGray)
+    Private barBackground As (Rgb As Integer, Fallback As ConsoleColor) = (&H404040, ConsoleColor.DarkGray)
+    Private ReadOnly hasCommandOverride As Boolean
+    Private terminalForeground As Integer?
+    Private terminalBackground As Integer?
+
+    ''' <summary>カーソル行の背景色。</summary>
+    Public ReadOnly Property CursorLineBackground As (Rgb As Integer, Fallback As ConsoleColor)
+        Get
+            Return cursorBackground
+        End Get
+    End Property
 
     ''' <summary>検索結果の前景色。</summary>
     Public ReadOnly Property HighlightForeground As (Rgb As Integer, Fallback As ConsoleColor)
@@ -33,6 +43,10 @@ Friend NotInheritable Class EditorColors
 
     ''' <summary>最下行に使う背景色。</summary>
     Public ReadOnly Property CommandBackground As (Rgb As Integer, Fallback As ConsoleColor)
+        Get
+            Return barBackground
+        End Get
+    End Property
 
     ''' <summary>設定を読み取り、表示要素の色を決める。</summary>
     ''' <param name="settings">アプリケーションの配色設定。</param>
@@ -40,8 +54,48 @@ Friend NotInheritable Class EditorColors
         LineNumber = ReadColor(settings("LineNumberColor"), &HFFF2A8, ConsoleColor.Yellow)
         EmptyLineMarker = ReadColor(settings("EmptyLineMarkerColor"), &H244A99, ConsoleColor.DarkBlue)
         HighlightForeground = ReadColor(settings("HighlightForegroundColor"), &HFF00, ConsoleColor.Green)
-        CommandBackground = ReadColor(settings("CommandBackgroundColor"), &H404040, ConsoleColor.DarkGray)
+        Dim rgb As Integer
+        hasCommandOverride = TryReadRgb(settings("CommandBackgroundColor"), rgb)
+        If hasCommandOverride Then barBackground = ReadColor(settings("CommandBackgroundColor"), &H404040, ConsoleColor.DarkGray)
     End Sub
+
+    Friend Sub ApplyConsolePalette(palette As Integer(), foreground As Integer, background As Integer)
+        terminalForeground = palette(foreground)
+        terminalBackground = palette(background)
+        ApplyTerminalBackgrounds()
+        cursorBackground.Fallback = NearestConsoleColor(cursorBackground.Rgb, palette, background, foreground)
+        If Not hasCommandOverride Then
+            barBackground.Fallback = NearestConsoleColor(barBackground.Rgb, palette, background, foreground)
+        End If
+    End Sub
+
+    Friend Sub ApplyTerminalColor(isForeground As Boolean, rgb As Integer)
+        If isForeground Then
+            terminalForeground = rgb
+        Else
+            terminalBackground = rgb
+        End If
+        ApplyTerminalBackgrounds()
+    End Sub
+
+    Private Sub ApplyTerminalBackgrounds()
+        If Not terminalBackground.HasValue Then Return
+        Dim background = terminalBackground.Value
+        Dim foreground = If(terminalForeground, If(background < &H808080, &HFFFFFF, 0))
+        cursorBackground.Rgb = Blend(background, foreground, 15)
+        If Not hasCommandOverride Then barBackground.Rgb = Blend(background, foreground, 25)
+    End Sub
+
+    Private Shared Function Blend(background As Integer, foreground As Integer, percent As Integer) As Integer
+        Dim rgb = 0
+        For shift = 0 To 16 Step 8
+            Dim baseChannel = (background >> shift) And &HFF
+            Dim textChannel = (foreground >> shift) And &HFF
+            Dim channel = (baseChannel * (100 - percent) + textChannel * percent + 50) \ 100
+            rgb = rgb Or (channel << shift)
+        Next
+        Return rgb
+    End Function
 
     ''' <summary>アプリケーション設定から配色を作る。設定が読めない場合は既定色を使う。</summary>
     Public Shared Function Load() As EditorColors
@@ -55,24 +109,29 @@ Friend NotInheritable Class EditorColors
     ''' <summary>設定値を RGB と標準コンソール色に変換し、無効な値には既定色を使う。</summary>
     Private Shared Function ReadColor(value As String, defaultRgb As Integer,
                                       fallback As ConsoleColor) As (Rgb As Integer, Fallback As ConsoleColor)
-        Dim text = If(value, "").Trim()
         Dim rgb As Integer
-        If text.Length <> 7 OrElse text(0) <> "#"c OrElse
-            Not Integer.TryParse(text.Substring(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, rgb) Then
-            Return (defaultRgb, fallback)
-        End If
+        If Not TryReadRgb(value, rgb) Then Return (defaultRgb, fallback)
         Return (rgb, If(rgb = defaultRgb, fallback, NearestConsoleColor(rgb)))
     End Function
 
+    Private Shared Function TryReadRgb(value As String, ByRef rgb As Integer) As Boolean
+        Dim text = If(value, "").Trim()
+        Return text.Length = 7 AndAlso text(0) = "#"c AndAlso
+            Integer.TryParse(text.Substring(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, rgb)
+    End Function
+
     ''' <summary>RGB 成分の距離が最も小さい標準コンソール色を返す。</summary>
-    Private Shared Function NearestConsoleColor(rgb As Integer) As ConsoleColor
+    Private Shared Function NearestConsoleColor(rgb As Integer, Optional palette As Integer() = Nothing,
+                                               Optional background As Integer = -1, Optional foreground As Integer = -1) As ConsoleColor
+        palette = If(palette, ConsolePalette)
         ' RGB の距離は、赤、緑、青の差の二乗の和で計算する。平方根は不要。
         Dim bestIndex = 0
         Dim bestDistance = Integer.MaxValue
 
         ' 標準コンソール色のパレットを走査し、距離が最小の色を選ぶ。
-        For index = 0 To ConsolePalette.Length - 1
-            Dim candidate = ConsolePalette(index)
+        For index = 0 To palette.Length - 1
+            If index = background OrElse index = foreground Then Continue For
+            Dim candidate = palette(index)
             Dim red = ((rgb >> 16) And &HFF) - ((candidate >> 16) And &HFF)
             Dim green = ((rgb >> 8) And &HFF) - ((candidate >> 8) And &HFF)
             Dim blue = (rgb And &HFF) - (candidate And &HFF)

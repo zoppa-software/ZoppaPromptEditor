@@ -427,16 +427,20 @@ Friend NotInheritable Class EditorInput
                 Return
             End If
 
-            Dim encoded = parts.Select(Function(part) Utf8Text.StrictUtf8.GetBytes(part)).ToArray()
-            ApplyEdit(Sub()
-                          RemoveSelection()
-                          Dim target = document.InsertLines(row, byteOffset, encoded)
-                          row = target.Row
-                          byteOffset = target.ByteOffset
-                      End Sub)
+            InsertTextLines(parts)
         Catch ex As EncoderFallbackException
             message = EditorResources.GetText(EditorMessage.ClipboardReadError)
         End Try
+    End Sub
+
+    Private Sub InsertTextLines(parts As String())
+        Dim encoded = parts.Select(Function(part) Utf8Text.StrictUtf8.GetBytes(part)).ToArray()
+        ApplyEdit(Sub()
+                      RemoveSelection()
+                      Dim target = document.InsertLines(row, byteOffset, encoded)
+                      row = target.Row
+                      byteOffset = target.ByteOffset
+                  End Sub)
     End Sub
 
     ''' <summary>処理を一つの編集として実行し、確定前にカーソルを文字境界へ補正する。</summary>
@@ -472,7 +476,7 @@ Friend NotInheritable Class EditorInput
     End Function
 
     ''' <summary>コマンドを実行し、結果に応じて文書、表示、終了状態を更新する。</summary>
-    Private Sub Execute(entered As String)
+    Friend Function Execute(entered As String) As Boolean
         Dim result = commands.Execute(entered, document)
         message = result.Message
         running = Not result.ShouldExit
@@ -485,11 +489,15 @@ Friend NotInheritable Class EditorInput
         If result.LineNumbersVisible.HasValue Then showLineNumbers = result.LineNumbersVisible.Value
         If result.ShowHelp Then help = New EditorHelp()
         If result.SearchQuery IsNot Nothing Then RunSearch(result.SearchQuery)
+        If Not String.IsNullOrEmpty(result.TextToInsert) Then
+            InsertTextLines(result.TextToInsert.Split({vbCrLf, vbLf, vbCr}, StringSplitOptions.None))
+        End If
         If result.Replacement.HasValue Then
             Dim replacement = result.Replacement.Value
             ApplyEdit(Sub() ReplaceText(replacement.Source, replacement.Text))
         End If
-    End Sub
+        Return Not result.Failed
+    End Function
 
     ''' <summary>文書内の一致を一括置換し、変更した位置と件数を表示に反映する。</summary>
     Private Sub ReplaceText(source As String, replacement As String)

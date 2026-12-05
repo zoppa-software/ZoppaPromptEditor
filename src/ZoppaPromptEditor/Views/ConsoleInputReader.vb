@@ -1,4 +1,7 @@
 Imports System.Runtime.InteropServices
+Imports System.Globalization
+Imports System.Text
+Imports System.Text.RegularExpressions
 
 ''' <summary>
 ''' コンソールの入力バッファを直接読み、キー入力、マウスホイール、左ボタンの操作を取り出す。
@@ -80,6 +83,9 @@ Friend NotInheritable Class ConsoleInputReader
 
     ''' <summary>直前に確認した左ボタンの押下状態。</summary>
     Private leftDown As Boolean
+    Private ReadOnly colorReply As New StringBuilder()
+    Private Shared ReadOnly ColorPattern As New Regex("\A(?:\x1B\]|\x9D)(10|11);rgb:([0-9a-f]{1,4})/([0-9a-f]{1,4})/([0-9a-f]{1,4})(?:\x07|\x1B\\|\x9C)\z",
+                                                       RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
 
     ''' <summary>読み取り待ちの入力イベントがあるかを返す。キーの押し離しやマウス移動も含む。</summary>
     Public Function HasPendingInput() As Boolean
@@ -95,7 +101,8 @@ Friend NotInheritable Class ConsoleInputReader
     ''' <param name="onWheel">符号付きのスクロール行数を受け取る処理。</param>
     ''' <param name="onMouse">左ボタン操作、コンソールバッファ座標、押下時に選択を拡張するかどうかを受け取る処理。</param>
     Public Sub Drain(onKey As Action(Of ConsoleKeyInfo), onWheel As Action(Of Integer),
-                     onMouse As Action(Of MouseAction, Integer, Integer, Boolean))
+                     onMouse As Action(Of MouseAction, Integer, Integer, Boolean),
+                     onTerminalColor As Action(Of Boolean, Integer))
         ' まとめて読み取る INPUT_RECORD の数を取得する。読み取り中に新しいイベントが追加されても、次回の呼び出しで処理する。
         Dim count As Integer
         If Not ReadConsoleInput(handle, buffer, MaxRecords, count) Then
@@ -109,12 +116,59 @@ Friend NotInheritable Class ConsoleInputReader
             'INPUT_RECORD の EventType を調べ、キー押下なら ConsoleKeyInfo に変換して通知する。マウスならホイールと左ボタン操作に分ける。
             Dim eventType = Marshal.ReadInt16(record, EventTypeOffset) And &HFFFF
             If eventType = KeyEventType AndAlso Marshal.ReadInt32(record, KeyDownOffset) <> 0 Then
-                onKey(ToKeyInfo(record))
+                Dim key = ToKeyInfo(record)
+                If Not ReadColorReply(key, onTerminalColor, onKey) Then onKey(key)
             ElseIf eventType = MouseEventType Then
                 DispatchMouse(record, onWheel, onMouse)
             End If
         Next
     End Sub
+
+    Friend Function ReadColorReply(key As ConsoleKeyInfo, onColor As Action(Of Boolean, Integer),
+                                   onKey As Action(Of ConsoleKeyInfo)) As Boolean
+        ' 端末の応答は仮想キーを持たない文字イベントとして届く。
+        If CInt(key.Key) <> 0 AndAlso CInt(key.Key) <> &HE7 Then Return False
+        If colorReply.Length = 0 AndAlso key.KeyChar <> ChrW(27) AndAlso key.KeyChar <> ChrW(&H9D) Then Return False
+
+        colorReply.Append(key.KeyChar)
+        Dim reply = colorReply.ToString()
+        Dim escape = ChrW(27)
+        Dim foregroundPrefix = escape & "]10;rgb:"
+        Dim backgroundPrefix = escape & "]11;rgb:"
+        Dim header = If(reply(0) = ChrW(&H9D), escape & "]" & reply.Substring(1), reply)
+        If foregroundPrefix.StartsWith(header, StringComparison.OrdinalIgnoreCase) OrElse
+            backgroundPrefix.StartsWith(header, StringComparison.OrdinalIgnoreCase) Then Return True
+
+        If header.StartsWith(foregroundPrefix, StringComparison.OrdinalIgnoreCase) OrElse
+            header.StartsWith(backgroundPrefix, StringComparison.OrdinalIgnoreCase) Then
+            Dim terminates = key.KeyChar = ChrW(7) OrElse key.KeyChar = ChrW(&H9C) OrElse reply.EndsWith(escape & "\", StringComparison.Ordinal)
+            If Not terminates AndAlso reply.Length < 25 Then Return True
+
+            Dim color = ParseColorReply(reply)
+            colorReply.Clear()
+            If color.HasValue Then onColor(color.Value.IsForeground, color.Value.Rgb)
+        Else
+            colorReply.Clear()
+            For Each character In reply
+                onKey(New ConsoleKeyInfo(character, CType(0, ConsoleKey), False, False, False))
+            Next
+        End If
+        Return True
+    End Function
+
+    Friend Shared Function ParseColorReply(reply As String) As (IsForeground As Boolean, Rgb As Integer)?
+        Dim parsed = ColorPattern.Match(reply)
+        If Not parsed.Success Then Return Nothing
+
+        Dim rgb = 0
+        For index = 2 To 4
+            Dim channel = parsed.Groups(index).Value
+            Dim value = Integer.Parse(channel, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture)
+            Dim maximum = (1 << (channel.Length * 4)) - 1
+            rgb = (rgb << 8) Or ((value * 255 + maximum \ 2) \ maximum)
+        Next
+        Return (parsed.Groups(1).Value = "10", rgb)
+    End Function
 
     ''' <summary>マウスレコードをホイールまたは左ボタン操作の通知に変換する。</summary>
     Private Sub DispatchMouse(record As IntPtr, onWheel As Action(Of Integer),

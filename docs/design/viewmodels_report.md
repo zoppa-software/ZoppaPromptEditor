@@ -38,7 +38,7 @@
 
 ### コマンド結果の反映
 
-`Execute` は結果を受けてメッセージと終了状態を更新します。文書を開いた場合は先頭に移動し、以前の検索を解除します。検索語が空ならコマンド欄を再び開き、検索語があれば新しい `EditorSearch` で件数と移動先を求めます。一括置換は `ApplyEdit` で実行し、変更があれば最初の変更位置へ移動します。 [EditorInput.vb](../../src/ZoppaPromptEditor/ViewModels/EditorInput.vb)
+`Execute` は対話入力と起動時マクロで共用し、メッセージと終了状態を更新してコマンドの成否を返します。文書を開いた場合は先頭に移動し、以前の検索を解除します。検索語が空ならコマンド欄を再び開き、検索語があれば新しい `EditorSearch` で件数と移動先を求めます。一括置換とコマンドによる文字列挿入は `ApplyEdit` で実行します。一括置換で変更があれば最初の変更位置へ移動します。 [EditorInput.vb](../../src/ZoppaPromptEditor/ViewModels/EditorInput.vb)
 
 ## EditorCommands
 
@@ -49,14 +49,18 @@
 | 結果フィールド | 用途 |
 | --- | --- |
 | `Message`、`ShouldExit` | 最下行に出す結果やエラーと、編集を終了するかどうか。 |
+| `Failed` | マクロの実行を中断するコマンドエラー。 |
 | `OpenedDocument`、`CursorTarget` | 読み込み済みの文書、または移動先の行番号と UTF-8 バイト位置。 |
 | `LineNumbersVisible`、`ShowHelp` | 行番号設定の変更とヘルプ表示の要求。 |
 | `SearchQuery`、`Replacement` | 検索語、または一括置換する検索語と置換後の文字列。 |
+| `TextToInsert` | `:i` または `:now` がカーソル位置に挿入するテキスト。 |
 
 ### 引数とファイル操作
 
 - `:search` はコマンド名直後の区切り1文字より後を検索語として残します。`:replace` は引数を2つ読み取り、空白を含む値を二重引用符で囲めます。引用内で連続した2個の引用符は1文字として扱えます。検索語は空にできず、空の置換文字列は削除を意味します。
 - `:go` は1始まりの行番号を内部の行番号に変換します。`0` は文書先頭、`$` は最終行末です。範囲外の行番号には結果メッセージを返します。
+- `:i` は最初の区切り空白より後ろを挿入します。引数が二重引用符で始まる場合は囲みを外し、内側の `""` を `"` に変換します。マクロは閉じ引用符までの改行を保持し、挿入時に文書の改行コードを使います。引用符で囲まない場合は1行の空白と引用符をそのまま保持します。コマンドによる挿入は、複数行でも1件の編集履歴になります。
+- `:now` は `DateTime.Now` を `InvariantCulture` で整形します。`appSettings` の `NowFormat` には .NET の日時書式を指定し、同梱の設定は `yyyy-MM-dd HH:mm:ss` です。設定が空欄、未指定、無効、または整形結果に改行を含む場合は `yyyyMMddHHmmss` を使います。
 - `:open` は現在の文書に未保存の編集があれば切り替えを止めます。文字コードの省略や `auto` は `Nothing` として `Document.Open` に渡し、既存ファイルだけを対象にします。
 - `:save` と `:sq` は、保存先が省略されれば現在の文書パスを使います。単独の引数が文字コード名として解決できれば文字コード指定とし、引用符で始まる引数はファイル名として扱います。`:sq` が終了を指示するのは保存成功時です。`:q` は未保存の変更があると止まり、`:q!` は終了を指示します。 [EditorCommands.vb](../../src/ZoppaPromptEditor/ViewModels/EditorCommands.vb)
 
@@ -69,6 +73,7 @@
 ```mermaid
 flowchart LR
     A["Editor が受け取った入力"] --> B["EditorInput"]
+    M["Program が読み込んだマクロ"] --> B
     B --> C["Document の編集"]
     B --> D["EditorCommands でコマンド実行"]
     D --> E["Result を EditorInput に適用"]

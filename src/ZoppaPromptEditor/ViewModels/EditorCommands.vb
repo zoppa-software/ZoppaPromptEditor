@@ -1,9 +1,13 @@
+Imports System.Configuration
 Imports System.Globalization
 Imports System.IO
 Imports System.Text
 
 ''' <summary>入力されたコマンドを解釈し、ファイル操作の結果や入力側への指示を返す。</summary>
 Friend NotInheritable Class EditorCommands
+    Private Const DefaultNowFormat As String = "yyyyMMddHHmmss"
+    Friend Const QuotedInsertPrefix As String = "i """
+
     ''' <summary>コマンド名と引数を読み取り、対応する処理の結果を返す。</summary>
     ''' <param name="entered">先頭のコロンを含まないコマンド入力。</param>
     ''' <param name="document">現在の文書。</param>
@@ -27,6 +31,14 @@ Friend NotInheritable Class EditorCommands
                 Return ReadReplacement(arguments)
             Case "go"
                 Return GoToPosition(arguments, document)
+            Case "now"
+                If arguments.Length = 0 Then
+                    Return New Result With {.TextToInsert = FormatNow(DateTime.Now, ReadNowFormat())}
+                End If
+            Case "i"
+                If rawText.Length > commandName.Length + 1 Then
+                    Return ReadInsertion(rawText.Substring(commandName.Length + 1))
+                End If
             Case "no"
                 Select Case arguments
                     Case "on"
@@ -34,7 +46,7 @@ Friend NotInheritable Class EditorCommands
                     Case "off"
                         Return New Result With {.LineNumbersVisible = False}
                     Case Else
-                        Return New Result With {.Message = EditorResources.GetText(EditorMessage.LineNumbersUsage)}
+                        Return Failure(EditorResources.GetText(EditorMessage.LineNumbersUsage))
                 End Select
             Case "open"
                 Return OpenDocument(arguments, document)
@@ -43,13 +55,57 @@ Friend NotInheritable Class EditorCommands
             Case "q", "q!"
                 If separator < 0 Then
                     If commandName = "q" AndAlso document.Dirty Then
-                        Return New Result With {.Message = EditorResources.GetText(EditorMessage.UnsavedChanges)}
+                        Return Failure(EditorResources.GetText(EditorMessage.UnsavedChanges))
                     End If
                     Return New Result With {.ShouldExit = True}
                 End If
         End Select
 
-        Return New Result With {.Message = EditorResources.GetText(EditorMessage.CommandHint)}
+        Return Failure(EditorResources.GetText(EditorMessage.CommandHint))
+    End Function
+
+    Private Shared Function ReadInsertion(text As String) As Result
+        Const quote As Char = """"c
+        If text(0) = quote Then
+            Dim closing = FindClosingQuote(text, 1)
+            If closing >= 0 AndAlso String.IsNullOrWhiteSpace(text.Substring(closing + 1)) Then
+                Return New Result With {.TextToInsert = text.Substring(1, closing - 1).Replace(New String(quote, 2), quote.ToString())}
+            End If
+        ElseIf Not text.Contains(vbCr) AndAlso Not text.Contains(vbLf) Then
+            Return New Result With {.TextToInsert = text}
+        End If
+        Return Failure(EditorResources.GetText(EditorMessage.InsertUsage))
+    End Function
+
+    ''' <summary>連続する引用符2文字を飛ばし、閉じ引用符の位置を返す。</summary>
+    Friend Shared Function FindClosingQuote(text As String, start As Integer) As Integer
+        Dim index = text.IndexOf(""""c, start)
+        While index >= 0
+            If index + 1 = text.Length OrElse text(index + 1) <> """"c Then Return index
+            index = text.IndexOf(""""c, index + 2)
+        End While
+        Return -1
+    End Function
+
+    Private Shared Function ReadNowFormat() As String
+        Try
+            Return ConfigurationManager.AppSettings("NowFormat")
+        Catch ex As ConfigurationErrorsException
+            Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>設定された .NET の書式で日時を整形する。無効な場合は既定の書式を使う。</summary>
+    Friend Shared Function FormatNow(value As DateTime, format As String) As String
+        If Not String.IsNullOrWhiteSpace(format) Then
+            Try
+                Dim formatted = value.ToString(format, CultureInfo.InvariantCulture)
+                If Not formatted.Contains(vbCr) AndAlso Not formatted.Contains(vbLf) Then Return formatted
+            Catch ex As FormatException
+                ' 無効な書式には既定値を使う。
+            End Try
+        End If
+        Return value.ToString(DefaultNowFormat, CultureInfo.InvariantCulture)
     End Function
 
     ''' <summary>検索語と置換後の文字列を読み取る。検索語は空にできない。</summary>
@@ -59,7 +115,7 @@ Friend NotInheritable Class EditorCommands
         Dim replacement As String = Nothing
         If Not ReadTextArgument(arguments, position, source) OrElse source.Length = 0 OrElse
             Not ReadTextArgument(arguments, position, replacement) OrElse position < arguments.Length Then
-            Return New Result With {.Message = EditorResources.GetText(EditorMessage.ReplaceUsage)}
+            Return Failure(EditorResources.GetText(EditorMessage.ReplaceUsage))
         End If
         Return New Result With {.Replacement = (source, replacement)}
     End Function
@@ -111,10 +167,10 @@ Friend NotInheritable Class EditorCommands
 
         Dim line As Integer
         If Not Integer.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, line) Then
-            Return New Result With {.Message = EditorResources.GetText(EditorMessage.GoUsage)}
+            Return Failure(EditorResources.GetText(EditorMessage.GoUsage))
         End If
         If line > document.Count Then
-            Return New Result With {.Message = EditorResources.FormatText(EditorMessage.GoOutOfRange, document.Count)}
+            Return Failure(EditorResources.FormatText(EditorMessage.GoOutOfRange, document.Count))
         End If
         Return New Result With {.CursorTarget = (Math.Max(0, line - 1), 0)}
     End Function
@@ -124,15 +180,15 @@ Friend NotInheritable Class EditorCommands
         Dim parts = SplitFileArguments(arguments)
         Dim filePath = If(parts.FilePath, parts.First.Trim(""""c))
         If filePath.Length = 0 Then
-            Return New Result With {.Message = EditorResources.GetText(EditorMessage.OpenUsage)}
+            Return Failure(EditorResources.GetText(EditorMessage.OpenUsage))
         End If
         If current.Dirty Then
-            Return New Result With {.Message = EditorResources.GetText(EditorMessage.OpenUnsavedChanges)}
+            Return Failure(EditorResources.GetText(EditorMessage.OpenUnsavedChanges))
         End If
 
         Dim encoding As Encoding = Nothing
         If parts.FilePath IsNot Nothing AndAlso Not GetEncodingByName(parts.First, encoding) Then
-            Return New Result With {.Message = EditorResources.FormatText(EditorMessage.UnknownEncoding, parts.First)}
+            Return Failure(EditorResources.FormatText(EditorMessage.UnknownEncoding, parts.First))
         End If
 
         Try
@@ -142,7 +198,7 @@ Friend NotInheritable Class EditorCommands
                 .Message = EditorResources.FormatText(EditorMessage.Opened, Path.GetFileName(opened.Path), opened.EncodingName)
             }
         Catch ex As Exception When Document.IsFileError(ex)
-            Return New Result With {.Message = EditorResources.FormatText(EditorMessage.OpenError, ex.Message)}
+            Return Failure(EditorResources.FormatText(EditorMessage.OpenError, ex.Message))
         End Try
     End Function
 
@@ -171,7 +227,7 @@ Friend NotInheritable Class EditorCommands
             Dim parts = SplitFileArguments(arguments)
             If parts.FilePath IsNot Nothing Then
                 If Not FileEncodings.TryResolve(parts.First, encoding) Then
-                    Return New Result With {.Message = EditorResources.FormatText(EditorMessage.UnknownEncoding, parts.First)}
+                    Return Failure(EditorResources.FormatText(EditorMessage.UnknownEncoding, parts.First))
                 End If
                 savePath = parts.FilePath
             ElseIf arguments.StartsWith(""""c) OrElse Not FileEncodings.TryResolve(parts.First, encoding) Then
@@ -192,7 +248,7 @@ Friend NotInheritable Class EditorCommands
     Private Shared Function SaveDocument(document As Document, savePath As String, encoding As Encoding, commandName As String) As Result
         If String.IsNullOrEmpty(savePath) Then
             Dim message = If(encoding Is Nothing, EditorMessage.FileNameRequired, EditorMessage.SaveUsage)
-            Return New Result With {.Message = EditorResources.FormatText(message, commandName)}
+            Return Failure(EditorResources.FormatText(message, commandName))
         End If
         Try
             document.Save(savePath, encoding)
@@ -200,12 +256,18 @@ Friend NotInheritable Class EditorCommands
                              EditorResources.FormatText(EditorMessage.SavedWithEncoding, document.EncodingName))
             Return New Result With {.Message = message, .ShouldExit = commandName = "sq"}
         Catch ex As Exception When Document.IsFileError(ex)
-            Return New Result With {.Message = EditorResources.FormatText(EditorMessage.SaveError, ex.Message)}
+            Return Failure(EditorResources.FormatText(EditorMessage.SaveError, ex.Message))
         End Try
+    End Function
+
+    Private Shared Function Failure(message As String) As Result
+        Return New Result With {.Message = message, .Failed = True}
     End Function
 
     ''' <summary>コマンドの処理結果と、エディタが適用する状態変更を保持する。</summary>
     Public Structure Result
+        ''' <summary>コマンドが失敗した場合は True。</summary>
+        Public Property Failed As Boolean
         ''' <summary>状態欄へ表示する操作結果やエラー。</summary>
         Public Property Message As String
         ''' <summary>編集ループを終了する場合は True。</summary>
@@ -222,6 +284,8 @@ Friend NotInheritable Class EditorCommands
         Public Property LineNumbersVisible As Boolean?
         ''' <summary>一括置換に使う検索語と置換後の文字列。</summary>
         Public Property Replacement As (Source As String, Text As String)?
+        ''' <summary>カーソル位置に挿入する文字列。</summary>
+        Public Property TextToInsert As String
     End Structure
 
 End Class

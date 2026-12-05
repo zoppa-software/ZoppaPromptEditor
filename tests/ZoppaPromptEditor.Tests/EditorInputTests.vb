@@ -1,6 +1,78 @@
+Imports System.Globalization
 Imports Xunit
 
 Public Class EditorInputTests
+    <Theory>
+    <InlineData("i 日本語", "日本語")>
+    <InlineData("i  ""日本語"" ", " ""日本語"" ")>
+    <InlineData("i 日本""語", "日本""語")>
+    <InlineData("i ""日本""""語""", "日本""語")>
+    <InlineData("i """"", "")>
+    <InlineData("i   ", "  ")>
+    <InlineData("i", "")>
+    <InlineData("i ", "")>
+    Public Sub InsertCommandPreservesLiteralTextAtTheCursor(command As String, inserted As String)
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "前後")
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.RightArrow), 5)
+        keyboard.Handle(Key(ConsoleKey.Escape), 5)
+        For Each character In command
+            keyboard.Handle(Key(ConsoleKey.A, character), 5)
+        Next
+        keyboard.Handle(Key(ConsoleKey.Enter), 5)
+
+        Assert.Equal("前" & inserted & "後", buffer.GetDisplayText(0))
+        Assert.Equal((0, System.Text.Encoding.UTF8.GetByteCount("前" & inserted)), keyboard.Cursor)
+        If inserted.Length > 0 Then
+            keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+            Assert.Equal("前後", buffer.GetDisplayText(0))
+        End If
+    End Sub
+
+    <Theory>
+    <InlineData("", "")>
+    <InlineData("日時：", "ここ")>
+    Public Sub NowInsertsLocalTimeAsOneUndoableEdit(prefix As String, suffix As String)
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, prefix & suffix)
+        Dim keyboard As New EditorInput(buffer)
+        For Each character In prefix
+            keyboard.Handle(Key(ConsoleKey.RightArrow), 5)
+        Next
+
+        keyboard.Handle(Key(ConsoleKey.Escape), 5)
+        For Each character In "now"
+            keyboard.Handle(Key(ConsoleKey.A, character), 5)
+        Next
+        Dim before = DateTime.Now
+        keyboard.Handle(Key(ConsoleKey.Enter), 5)
+        Dim after = DateTime.Now
+
+        Assert.Null(keyboard.CommandText)
+        Dim edited = buffer.GetDisplayText(0)
+        Dim timestamp = edited.Substring(prefix.Length, 14)
+        Dim localTime = DateTime.ParseExact(timestamp, "yyyyMMddHHmmss", CultureInfo.InvariantCulture)
+        Assert.InRange(localTime, before.AddTicks(-(before.Ticks Mod TimeSpan.TicksPerSecond)), after)
+        Assert.Equal(prefix & timestamp & suffix, edited)
+        Assert.Equal((0, System.Text.Encoding.UTF8.GetByteCount(prefix) + 14), keyboard.Cursor)
+
+        keyboard.Handle(Key(ConsoleKey.Z, control:=True), 5)
+        Assert.Equal(prefix & suffix, buffer.GetDisplayText(0))
+        keyboard.Handle(Key(ConsoleKey.Y, control:=True), 5)
+        Assert.Equal(edited, buffer.GetDisplayText(0))
+    End Sub
+
+    <Theory>
+    <InlineData(Nothing, "20260102030405")>
+    <InlineData("", "20260102030405")>
+    <InlineData("yyyy-MM-dd HH:mm:ss", "2026-01-02 03:04:05")>
+    <InlineData("yyyy'年'MM'月'dd'日'", "2026年01月02日")>
+    <InlineData("yyyy'", "20260102030405")>
+    Public Sub NowUsesTheConfiguredDotNetFormat(format As String, expected As String)
+        Assert.Equal(expected, EditorCommands.FormatNow(New DateTime(2026, 1, 2, 3, 4, 5), format))
+    End Sub
+
     <Fact>
     Public Sub InsertAndBackspaceOperateAtCursor()
         Dim buffer = Document.Open(Nothing)

@@ -1,5 +1,7 @@
 ﻿Imports System.Text
 
+Imports System.IO
+
 ''' <summary>メインプログラム。</summary>
 Friend Module Program
 
@@ -14,7 +16,8 @@ Friend Module Program
         Dim path As String = Nothing
         Dim encodingName As String = Nothing
         Dim ishelp As Boolean = False
-        If Not TryReadArguments(args, path, encodingName, ishelp) Then
+        Dim macroPath As String = Nothing
+        If Not TryReadArguments(args, path, encodingName, ishelp, macroPath) Then
             Console.Error.WriteLine(EditorResources.GetText(EditorMessage.Usage))
             Return 1
         End If
@@ -35,22 +38,29 @@ Friend Module Program
             Return 1
         End If
 
-        ' 対話編集には端末への入力と出力が必要。ヘルプはこの確認の前に表示できる。
-        If Console.IsInputRedirected OrElse Console.IsOutputRedirected Then
+        Dim interactive = Not Console.IsInputRedirected AndAlso Not Console.IsOutputRedirected
+        If Not interactive AndAlso macroPath Is Nothing Then
             Console.Error.WriteLine(EditorResources.GetText(EditorMessage.InteractiveUsage))
             Return 1
         End If
 
         Try
+            Dim input As New EditorInput(Document.Open(path, fileEncoding))
+            If macroPath IsNot Nothing AndAlso Not RunMacro(macroPath, input) Then Return 1
+            If Not input.IsRunning Then Return 0
+            If Not interactive Then
+                If Not input.ActiveDocument.Dirty Then Return 0
+                Console.Error.WriteLine(EditorResources.GetText(EditorMessage.UnsavedChanges))
+                Return 1
+            End If
+
             ' 端末入力の文字コードを UTF-8 に設定する。
             Console.InputEncoding = Encoding.UTF8
 
-            ' パスを省略した場合は無題文書を開く。
-            Dim openedDocument = Document.Open(path, fileEncoding)
             Try
                 ' 編集用のコンソール入力モードを有効にし、終了時に元に戻す。
                 Using inputMode = WindowsConsoleMode.ForEditorInput()
-                    Dim editor As New Editor(openedDocument, EditorColors.Load())
+                    Dim editor As New Editor(input, EditorColors.Load())
                     editor.Run()
                 End Using
             Finally
@@ -64,18 +74,53 @@ Friend Module Program
         End Try
     End Function
 
+    ''' <summary>マクロを読み込み、各行をエディタのコマンドとして実行する。</summary>
+    Friend Function RunMacro(path As String, input As EditorInput) As Boolean
+        Dim lines = File.ReadAllLines(path, Utf8Text.StrictUtf8)
+        Dim index = 0
+        While index < lines.Length
+            Dim lineNumber = index + 1
+            Dim command = lines(index).TrimStart()
+            index += 1
+            If command.StartsWith(":", StringComparison.Ordinal) Then command = command.Substring(1).TrimStart()
+            If String.IsNullOrWhiteSpace(command) Then Continue While
+
+            Dim prefix = EditorCommands.QuotedInsertPrefix
+            If command.StartsWith(prefix, StringComparison.Ordinal) AndAlso EditorCommands.FindClosingQuote(command, prefix.Length) < 0 Then
+                Dim quotedCommand As New StringBuilder(command)
+                While index < lines.Length
+                    Dim continuation = lines(index)
+                    index += 1
+                    quotedCommand.Append(vbLf).Append(continuation)
+                    If EditorCommands.FindClosingQuote(continuation, 0) >= 0 Then Exit While
+                End While
+                command = quotedCommand.ToString()
+            End If
+
+            If Not input.Execute(command) Then
+                Console.Error.WriteLine(EditorResources.FormatText(EditorMessage.MacroCommandError, path, lineNumber, input.StatusMessage))
+                Return False
+            End If
+            If Not input.IsRunning Then Exit While
+        End While
+        Return True
+    End Function
+
     ''' <summary>コマンドライン引数を解析し、ファイルパス、文字コード名、ヘルプ指定を返す。</summary>
     ''' <param name="args">コマンドライン引数。</param>
     ''' <param name="path">位置引数として指定されたファイルパス。省略時は Nothing。</param>
     ''' <param name="encodingName">オプションで指定された文字コード名。省略時は Nothing。</param>
     ''' <param name="ishelp">ヘルプ表示の指定があれば True。</param>
+    ''' <param name="macroPath">起動時に実行するマクロファイルのパス。</param>
     ''' <returns>解析に成功した場合は True。重複や不正な引数がある場合は False。</returns>
     Friend Function TryReadArguments(args As String(),
                                      ByRef path As String,
                                      ByRef encodingName As String,
-                                     ByRef ishelp As Boolean) As Boolean
+                                     ByRef ishelp As Boolean,
+                                     Optional ByRef macroPath As String = Nothing) As Boolean
         path = Nothing
         encodingName = Nothing
+        macroPath = Nothing
         Dim parseOptions = True
         Dim index = 0
         While index < args.Length
@@ -106,6 +151,17 @@ Friend Module Program
                 If String.IsNullOrWhiteSpace(encodingName) OrElse encodingName = "--" Then
                     Return False
                 End If
+
+            ElseIf parseOptions AndAlso (argument = "--macro" OrElse argument.StartsWith("--macro=", StringComparison.Ordinal)) Then
+                If macroPath IsNot Nothing Then Return False
+                If argument = "--macro" Then
+                    index += 1
+                    If index >= args.Length OrElse args(index).StartsWith("-", StringComparison.Ordinal) Then Return False
+                    macroPath = args(index)
+                Else
+                    macroPath = argument.Substring("--macro=".Length)
+                End If
+                If String.IsNullOrWhiteSpace(macroPath) Then Return False
 
             ElseIf parseOptions AndAlso (argument = "--help" OrElse argument = "-h") Then
                 ' 短縮形と長い形式を同じヘルプ指定として扱い、重複を拒否する。

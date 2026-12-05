@@ -29,6 +29,8 @@ Friend NotInheritable Class Editor
 
     ''' <summary>左ボタンのドラッグで範囲を選択しているかどうか。</summary>
     Private dragging As Boolean
+    Private scrollbarGrab As (Offset As Integer, ThumbStart As Integer, TopRow As Integer)?
+    Private scrollbarThumb As (Start As Integer, Length As Integer)
 
     ''' <summary>最後に受け取ったドラッグ位置のコンソールバッファ列。</summary>
     Private dragScreenX As Integer
@@ -47,16 +49,20 @@ Friend NotInheritable Class Editor
     Private ReadOnly clock As System.Diagnostics.Stopwatch = System.Diagnostics.Stopwatch.StartNew()
 
     ''' <summary>初期文書と配色を設定する。</summary>
-    ''' <param name="document">最初に編集する文書。</param>
+    ''' <param name="input">起動時の処理を終えた編集状態。</param>
     ''' <param name="colors">描画に使う配色。</param>
-    Public Sub New(document As Document, colors As EditorColors)
-        keyboard = New EditorInput(document)
+    Public Sub New(input As EditorInput, colors As EditorColors)
+        keyboard = input
         Me.colors = colors
     End Sub
 
     ''' <summary>描画とキー・マウス入力の処理を、編集終了まで繰り返す。</summary>
     Public Sub Run()
+        Dim palette = WindowsConsoleMode.ReadPalette()
+        If palette.Palette IsNot Nothing Then colors.ApplyConsolePalette(palette.Palette, palette.Foreground, palette.Background)
+
         Using input As New ConsoleInputReader(), renderer As New ConsoleRenderer(colors)
+            renderer.RequestTerminalColors()
             While keyboard.IsRunning
                 ' 画面のサイズが変わった場合は、描画器を無効化して再描画する。
                 Dim view = ReadWindow()
@@ -85,12 +91,62 @@ Friend NotInheritable Class Editor
                                     keyboard.Handle(key, Console.WindowHeight - 1)
                                 End Sub,
                                 Sub(lines) ScrollView(lines, Console.WindowHeight - 1),
-                                Sub(action, x, y, extend) MouseSelect(action, x, y, view, displayedTopRow, extend))
+                                Sub(action, x, y, extend)
+                                    If Not HandleScrollbar(action, x, y, view) Then
+                                        MouseSelect(action, x, y, view, displayedTopRow, extend)
+                                    End If
+                                End Sub, AddressOf colors.ApplyTerminalColor)
                 End If
                 If AutoScrollDue() Then AutoScrollDrag()
             End While
         End Using
     End Sub
+
+    ''' <summary>つまみのドラッグと、トラックのクリックによるページ移動を処理する。</summary>
+    Private Function HandleScrollbar(action As ConsoleInputReader.MouseAction, screenX As Integer, screenY As Integer,
+                                     view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer)) As Boolean
+        If action = ConsoleInputReader.MouseAction.Up OrElse scrollbarThumb.Length = 0 OrElse
+            keyboard.ActiveHelp IsNot Nothing OrElse keyboard.CommandText IsNot Nothing Then
+            scrollbarGrab = Nothing
+            Return False
+        End If
+
+        Dim localRow = screenY - view.Top
+        Dim bodyHeight = view.Height - 1
+        If action = ConsoleInputReader.MouseAction.Down Then
+            scrollbarGrab = Nothing
+            If screenX - view.Left <> view.Width - 1 OrElse localRow < 0 OrElse localRow >= bodyHeight Then Return False
+
+            StopDrag()
+            If localRow >= scrollbarThumb.Start AndAlso localRow < scrollbarThumb.Start + scrollbarThumb.Length Then
+                scrollbarGrab = (localRow - scrollbarThumb.Start, scrollbarThumb.Start, topRow)
+            Else
+                ScrollView(If(localRow < scrollbarThumb.Start, -bodyHeight, bodyHeight), bodyHeight)
+            End If
+            Return True
+        End If
+
+        If Not scrollbarGrab.HasValue Then Return False
+        Dim grab = scrollbarGrab.Value
+        Dim travel = bodyHeight - scrollbarThumb.Length
+        Dim target = Math.Min(travel, Math.Max(0, localRow - grab.Offset))
+        Dim maxTop = keyboard.ActiveDocument.Count - bodyHeight
+        Dim targetTop = If(localRow - grab.Offset = grab.ThumbStart, grab.TopRow,
+                           CInt((CLng(target) * maxTop + travel \ 2) \ travel))
+        ScrollView(targetTop - topRow, bodyHeight)
+        Return True
+    End Function
+
+    ''' <summary>表示中の行の割合とスクロール位置から、つまみの位置と長さを求める。</summary>
+    Friend Shared Function GetScrollbarThumb(lineCount As Integer, bodyHeight As Integer,
+                                           topRow As Integer) As (Start As Integer, Length As Integer)
+        If bodyHeight < 2 OrElse lineCount <= bodyHeight Then Return (0, 0)
+        Dim length = Math.Max(1, CInt(CLng(bodyHeight) * bodyHeight \ lineCount))
+        Dim travel = bodyHeight - length
+        Dim maxTop = lineCount - bodyHeight
+        Dim start = CInt((CLng(Math.Min(maxTop, Math.Max(0, topRow))) * travel + maxTop \ 2) \ maxTop)
+        Return (start, length)
+    End Function
 
     ''' <summary>左ボタンの押下とドラッグで範囲を選択する。画面座標を、描画時の表示位置とガター幅から文書の行と桁に変換する。</summary>
     ''' <param name="action">左ボタン操作の種別。</param>
@@ -206,7 +262,7 @@ Friend NotInheritable Class Editor
     ''' <param name="view">描画対象ウィンドウの原点と寸法。</param>
     ''' <param name="renderer">行とカーソルを出力する描画器。</param>
     Private Sub Draw(view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer), renderer As ConsoleRenderer)
-        ' 右端の1セルと、最下行のコマンド・状態表示欄を本文の領域から除く。
+        ' 右端の1セルと最下行を、スクロールバーとコマンド・状態表示欄に使う。
         Dim width = view.Width - 1
         Dim bodyHeight = view.Height - 1
 
@@ -214,6 +270,8 @@ Friend NotInheritable Class Editor
         Dim document = keyboard.ActiveDocument
         Dim help = keyboard.ActiveHelp
         If help IsNot Nothing Then
+            scrollbarThumb = Nothing
+            scrollbarGrab = Nothing
             Dim helpHeight = Math.Max(1, bodyHeight)
             Dim lines = help.GetStyledPage(width, helpHeight)
             For screenRow = 0 To helpHeight - 1
@@ -239,6 +297,7 @@ Friend NotInheritable Class Editor
 
         ' 文書の総行数の桁数に空白1セルを加える。本文の幅を確保できる場合だけ行番号欄を表示する。
         gutterWidth = 0
+        Dim hasScrollbar = width >= 1 AndAlso bodyHeight >= 2 AndAlso document.Count > bodyHeight
         If keyboard.LineNumbersVisible Then
             Dim desiredWidth = document.Count.ToString(CultureInfo.InvariantCulture).Length + 1
             If desiredWidth < width Then gutterWidth = desiredWidth
@@ -248,9 +307,10 @@ Friend NotInheritable Class Editor
         Dim textWidth = width - gutterWidth
         If followingCursor Then
             topRow = Math.Min(row, Math.Max(topRow, row - Math.Max(1, bodyHeight) + 1))
-        Else
-            topRow = Math.Min(topRow, Math.Max(0, document.Count - Math.Max(1, bodyHeight)))
         End If
+        topRow = Math.Min(topRow, Math.Max(0, document.Count - Math.Max(1, bodyHeight)))
+        scrollbarThumb = If(hasScrollbar, GetScrollbarThumb(document.Count, bodyHeight, topRow), Nothing)
+        If Not hasScrollbar Then scrollbarGrab = Nothing
 
         ' 表示行周辺の検索強調範囲と、長い行の文字境界を先読みする。
         Dim highlights = keyboard.SearchHighlights
@@ -258,15 +318,22 @@ Friend NotInheritable Class Editor
         If bodyHeight > 0 Then Utf8Text.PrefetchCheckpoints(LinesAround(document, topRow, topRow + bodyHeight - 1))
 
         ' カーソルが見えるよう横スクロール位置を調整する。検索中でカーソルが本文内なら、その右に最大2セル分の表示幅を確保する。
-        Dim matchSpace = If(highlights IsNot Nothing AndAlso cursor.ByteOffset < document(row).Count, Math.Min(2, textWidth), 0)
-        If followingCursor Then leftCell = Math.Min(cursorCell, Math.Max(leftCell, cursorCell - textWidth + matchSpace))
+        Dim cursorLimit = textWidth - If(hasScrollbar, 1, 0)
+        Dim matchSpace = If(highlights IsNot Nothing AndAlso cursor.ByteOffset < document(row).Count, Math.Min(2, cursorLimit), 0)
+        If followingCursor Then leftCell = Math.Min(cursorCell, Math.Max(leftCell, cursorCell - cursorLimit + matchSpace))
         Dim cursorColumn = gutterWidth + cursorCell - leftCell
         Dim cursorVisible = row >= topRow AndAlso row - topRow < bodyHeight AndAlso
-            cursorColumn >= gutterWidth AndAlso cursorColumn <= width
+            cursorColumn >= gutterWidth AndAlso cursorColumn <= gutterWidth + cursorLimit
 
         Dim selection = keyboard.SelectedRange
         Dim command = keyboard.CommandText
         For screenRow = 0 To bodyHeight - 1
+            Dim scrollbar = ConsoleRenderer.ScrollbarCell.None
+            If hasScrollbar Then
+                scrollbar = If(screenRow >= scrollbarThumb.Start AndAlso
+                    screenRow < scrollbarThumb.Start + scrollbarThumb.Length,
+                    ConsoleRenderer.ScrollbarCell.Thumb, ConsoleRenderer.ScrollbarCell.Track)
+            End If
             Dim documentRow = topRow + screenRow
             If documentRow >= document.Count Then
                 Dim marker = If(textWidth > 0, "~", "")
@@ -280,7 +347,7 @@ Friend NotInheritable Class Editor
             Dim background As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing
             If cursorVisible AndAlso documentRow = row AndAlso command Is Nothing Then background = colors.CursorLineBackground
             renderer.WriteRow(document.GetDisplayText(documentRow), screenRow, leftCell, highlights?.HighlightCells(documentRow),
-                              prefix, colors.LineNumber, background, selection:=selectedCells)
+                              prefix, colors.LineNumber, background, selection:=selectedCells, scrollbar:=scrollbar)
         Next
 
         ' コマンド入力中は最下行にプロンプトを表示し、入力末尾が見える位置まで横スクロールする。

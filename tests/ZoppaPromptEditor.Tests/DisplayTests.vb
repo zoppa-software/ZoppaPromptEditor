@@ -1,6 +1,19 @@
 Imports Xunit
 
 Public Class DisplayTests
+    <Theory>
+    <InlineData(1, 10, 0, 0, 0)>
+    <InlineData(10, 10, 0, 0, 0)>
+    <InlineData(100, 1, 0, 0, 0)>
+    <InlineData(20, 10, 0, 0, 5)>
+    <InlineData(20, 10, 5, 3, 5)>
+    <InlineData(20, 10, 10, 5, 5)>
+    <InlineData(Integer.MaxValue, 10, Integer.MaxValue, 9, 1)>
+    Public Sub ScrollbarThumbTracksTheVisibleRows(lineCount As Integer, bodyHeight As Integer, topRow As Integer,
+                                                 expectedStart As Integer, expectedLength As Integer)
+        Assert.Equal((expectedStart, expectedLength), Editor.GetScrollbarThumb(lineCount, bodyHeight, topRow))
+    End Sub
+
     <Fact>
     Public Sub RowKeepsSearchColorsInsideAndOutsideTheSelection()
         Dim matches As (Integer, Integer)() = {(2, 4), (7, 9)}

@@ -7,6 +7,7 @@ Friend Enum EditorMessage
     StartupOptions
     InteractiveUsage
     StartupError
+    MacroCommandError
     NewFile
     InsertStatus
     SelectionStatus
@@ -22,6 +23,7 @@ Friend Enum EditorMessage
     SearchResults
     SearchNoMatches
     ReplaceUsage
+    InsertUsage
     ReplaceResult
     UnsavedChanges
     FileNameRequired
