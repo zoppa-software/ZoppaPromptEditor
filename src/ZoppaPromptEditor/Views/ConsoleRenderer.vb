@@ -16,16 +16,19 @@ Friend NotInheritable Class ConsoleRenderer
 
     ''' <summary>強調を開始する仮想端末制御シーケンス。</summary>
     Private ReadOnly highlightStart As String
+    Private ReadOnly selectionStart As String
 
     ''' <summary>描画対象ウィンドウの原点と寸法。</summary>
     Private view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer)
 
     ''' <summary>画面行ごとの接頭部、配色、整形済みの本文。</summary>
     Private displayedRows As (Prefix As String, Color As (Rgb As Integer, Fallback As ConsoleColor)?,
-                              Background As (Rgb As Integer, Fallback As ConsoleColor)?, Body As String)()
+                              Background As (Rgb As Integer, Fallback As ConsoleColor)?, Body As String,
+                              Selected As Boolean)()
 
     ''' <summary>最後に置いたウィンドウ内のカーソル位置。</summary>
     Private displayedCursor As (Column As Integer, Row As Integer)?
+    Private cursorHidden As Boolean
 
     ''' <summary>配色を保持し、強調を開始する制御シーケンスを準備する。</summary>
     ''' <param name="colors">描画に使う配色。</param>
@@ -33,6 +36,8 @@ Friend NotInheritable Class ConsoleRenderer
         Me.colors = colors
         highlightStart = RgbSequence(colors.HighlightBackground.Rgb, 48) &
             ChrW(27) & If(colors.HighlightForeground = ConsoleColor.Black, "[30m", "[97m")
+        selectionStart = RgbSequence(colors.SelectionBackground.Rgb, 48) &
+            RgbSequence(colors.SelectionForeground.Rgb, 38)
     End Sub
 
     ''' <summary>新しいフレームを開始する。ウィンドウが変わった場合は前回の描画記録を初期化する。</summary>
@@ -54,11 +59,13 @@ Friend NotInheritable Class ConsoleRenderer
     ''' <param name="prefix">行番号など本文の前に出す文字列。</param>
     ''' <param name="prefixColor">接頭部の前景色。</param>
     ''' <param name="background">行全体に適用する背景色。</param>
+    ''' <param name="selected">強調セルに選択色を使うかどうか。</param>
     Public Sub WriteRow(text As String, row As Integer, scroll As Integer,
                         Optional highlights As IEnumerable(Of (Start As Integer, [End] As Integer)) = Nothing,
                         Optional prefix As String = "",
                         Optional prefixColor As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing,
-                        Optional background As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing)
+                        Optional background As (Rgb As Integer, Fallback As ConsoleColor)? = Nothing,
+                        Optional selected As Boolean = False)
         ' 表示幅に整形した行を作り、前回の出力と異なる場合だけ書き出す。
         Dim width = view.Width - 1 - prefix.Length
         Dim body = FormatRow(text, scroll, width, highlights)
@@ -67,11 +74,13 @@ Friend NotInheritable Class ConsoleRenderer
         If prefix.Length = 0 Then prefixColor = Nothing
 
         ' 前回の出力と同じなら何もしない。前回の出力がない場合は、配列の要素が Nothing なので異なると判定される。
-        Dim styledRow = (Prefix:=prefix, Color:=prefixColor, Background:=background, Body:=body)
+        selected = selected AndAlso body.Contains(ChrW(27))
+        Dim styledRow = (Prefix:=prefix, Color:=prefixColor, Background:=background, Body:=body, Selected:=selected)
         If displayedRows(row).Equals(styledRow) Then Return
 
         Dim parts = body.Split(ChrW(27))
         If consoleMode.Enabled Then
+            Dim markedStyle = If(selected, selectionStart, highlightStart)
             'カーソル位置を更新する制御シーケンスを出力バッファに追加する。
             AppendCursor(0, row)
             ' 行の背景は行全体に掛ける。強調表示の後も背景を保つため、通常部分の切り替えにも背景を含める。
@@ -94,7 +103,7 @@ Friend NotInheritable Class ConsoleRenderer
             ' 強調表示の前後で背景色を維持するため、強調開始の制御シーケンスに背景色を含める。
             For index = 0 To parts.Length - 1
                 If index > 0 Then
-                    pending.Append(If(index Mod 2 = 1, highlightStart, plainStyle))
+                    pending.Append(If(index Mod 2 = 1, markedStyle, plainStyle))
                 End If
                 pending.Append(parts(index))
             Next
@@ -119,11 +128,13 @@ Friend NotInheritable Class ConsoleRenderer
                 If parts.Length = 1 Then
                     Console.Write(body)
                 Else
+                    Dim markedForeground = If(selected, colors.SelectionForeground.Fallback, colors.HighlightFallbackForeground)
+                    Dim markedBackground = If(selected, colors.SelectionBackground.Fallback, colors.HighlightBackground.Fallback)
                     ' 強調表示の前後で背景色を維持するため、強調開始の制御シーケンスに背景色を含める。
                     For index = 0 To parts.Length - 1
                         Dim marked = index Mod 2 = 1
-                        Console.ForegroundColor = If(marked, colors.HighlightFallbackForeground, foreground)
-                        Console.BackgroundColor = If(marked, colors.HighlightBackground.Fallback,
+                        Console.ForegroundColor = If(marked, markedForeground, foreground)
+                        Console.BackgroundColor = If(marked, markedBackground,
                                                      If(background.HasValue, background.Value.Fallback, originalBackground))
                         Console.Write(parts(index))
                     Next
@@ -201,21 +212,25 @@ Friend NotInheritable Class ConsoleRenderer
     ''' <summary>カーソルを配置し、仮想端末出力のバッファがあれば一括出力する。</summary>
     ''' <param name="column">ウィンドウ内のゼロ始まりの列。</param>
     ''' <param name="row">ウィンドウ内のゼロ始まりの行。</param>
-    Public Sub EndFrame(column As Integer, row As Integer)
+    ''' <param name="visible">カーソルが本文またはコマンド行に表示されるかどうか。</param>
+    Public Sub EndFrame(column As Integer, row As Integer, Optional visible As Boolean = True)
         ' カーソル位置が前回と同じなら何もしない。前回のカーソル位置がない場合は、表示位置が異なると判定される。
         Dim cursor = (Column:=column, Row:=row)
-        If displayedCursor.HasValue AndAlso displayedCursor.Value.Equals(cursor) Then Return
+        If displayedCursor.HasValue AndAlso displayedCursor.Value.Equals(cursor) AndAlso cursorHidden = Not visible Then Return
 
         ' 仮想端末出力が有効な場合は、カーソル位置を更新する制御シーケンスを出力バッファに追加し、バッファをまとめて出力する。
         If consoleMode.Enabled Then
             AppendCursor(column, row)
+            If cursorHidden = visible Then pending.Append(ChrW(27)).Append(If(visible, "[?25h", "[?25l"))
             Console.Write(pending.ToString())
         Else
             Console.SetCursorPosition(view.Left + column, view.Top + row)
+            If cursorHidden = visible Then Console.CursorVisible = visible
         End If
 
         ' 前回のカーソル位置を更新する。
         displayedCursor = cursor
+        cursorHidden = Not visible
     End Sub
 
     ''' <summary>次回の描画で全行とカーソルを更新できるよう、前回の出力記録を破棄する。</summary>
@@ -233,6 +248,16 @@ Friend NotInheritable Class ConsoleRenderer
 
     ''' <summary>変更したコンソール出力モードを復元する。</summary>
     Public Sub Dispose() Implements IDisposable.Dispose
-        consoleMode.Dispose()
+        Try
+            If cursorHidden Then
+                If consoleMode.Enabled Then
+                    Console.Write(ChrW(27) & "[?25h")
+                Else
+                    Console.CursorVisible = True
+                End If
+            End If
+        Finally
+            consoleMode.Dispose()
+        End Try
     End Sub
 End Class

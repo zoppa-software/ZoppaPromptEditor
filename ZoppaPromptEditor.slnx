@@ -1,14 +1,22 @@
 <Solution>
+  <Configurations>
+    <ProjectType Extension=".vdproj" TypeId="978C614F-708E-4E1A-B201-565925725DBA" SupportsPlatform="false" />
+  </Configurations>
   <Folder Name="/ソリューション項目/">
-    <File Path="design_doc.md" />
+    <File Path="docs/design.md" />
     <File Path="LICENSE" />
     <File Path="README.md" />
   </Folder>
-  <Folder Name="/ソリューション項目/design_sub/">
-    <File Path="design_sub/models_report.md" />
-    <File Path="design_sub/viewmodels_report.md" />
-    <File Path="design_sub/views_report.md" />
+  <Folder Name="/ソリューション項目/design/">
+    <File Path="docs/design/models_report.md" />
+    <File Path="docs/design/viewmodels_report.md" />
+    <File Path="docs/design/views_report.md" />
   </Folder>
-  <Project Path="ZoppaPromptEditor.Tests/ZoppaPromptEditor.Tests.vbproj" />
-  <Project Path="ZoppaPromptEditor/ZoppaPromptEditor.vbproj" />
+  <Project Path="installer/SetupProject.vdproj">
+    <BuildDependency Project="src/ZoppaPromptEditor/ZoppaPromptEditor.vbproj" />
+    <Build Solution="Debug|*" Project="false" />
+    <Build Solution="Release|*" />
+  </Project>
+  <Project Path="tests/ZoppaPromptEditor.Tests/ZoppaPromptEditor.Tests.vbproj" />
+  <Project Path="src/ZoppaPromptEditor/ZoppaPromptEditor.vbproj" Id="2DBF655A-7F4E-64E1-D529-16047113A57B" />
 </Solution>

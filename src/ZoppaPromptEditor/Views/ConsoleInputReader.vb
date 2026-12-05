@@ -46,7 +46,7 @@ Friend NotInheritable Class ConsoleInputReader
 
     ' INPUT_RECORD のオフセット: EventType @0、union @4。
     ' KEY_EVENT_RECORD: bKeyDown @4、wVirtualKeyCode @10、UnicodeChar @14、dwControlKeyState @16。
-    ' MOUSE_EVENT_RECORD: dwMousePosition @4、dwButtonState @8、dwEventFlags @16。
+    ' MOUSE_EVENT_RECORD: dwMousePosition @4、dwButtonState @8、dwControlKeyState @12、dwEventFlags @16。
     ''' <summary>レコード種別のバイトオフセット。</summary>
     Private Const EventTypeOffset As Integer = 0
 
@@ -67,6 +67,7 @@ Friend NotInheritable Class ConsoleInputReader
 
     ''' <summary>マウスボタン状態またはホイール値のバイトオフセット。</summary>
     Private Const MouseButtonStateOffset As Integer = 8
+    Private Const MouseControlStateOffset As Integer = 12
 
     ''' <summary>マウスイベントのフラグのバイトオフセット。</summary>
     Private Const MouseEventFlagsOffset As Integer = 16
@@ -94,7 +95,7 @@ Friend NotInheritable Class ConsoleInputReader
     ''' <param name="onWheel">符号付きのスクロール行数を受け取る処理。</param>
     ''' <param name="onMouse">左ボタン操作とコンソールバッファ座標を受け取る処理。</param>
     Public Sub Drain(onKey As Action(Of ConsoleKeyInfo), onWheel As Action(Of Integer),
-                     onMouse As Action(Of MouseAction, Integer, Integer))
+                     onMouse As Action(Of MouseAction, Integer, Integer, Boolean))
         ' まとめて読み取る INPUT_RECORD の数を取得する。読み取り中に新しいイベントが追加されても、次回の呼び出しで処理する。
         Dim count As Integer
         If Not ReadConsoleInput(handle, buffer, MaxRecords, count) Then
@@ -117,7 +118,7 @@ Friend NotInheritable Class ConsoleInputReader
 
     ''' <summary>マウスレコードをホイールまたは左ボタン操作の通知に変換する。</summary>
     Private Sub DispatchMouse(record As IntPtr, onWheel As Action(Of Integer),
-                              onMouse As Action(Of MouseAction, Integer, Integer))
+                              onMouse As Action(Of MouseAction, Integer, Integer, Boolean))
         ' マウスイベントのフラグを調べ、ホイール回転ならスクロール行数を通知する。左ボタン操作なら押下、ドラッグ、離上のいずれかを通知する。
         Dim flags = Marshal.ReadInt32(record, MouseEventFlagsOffset)
         Dim buttons = Marshal.ReadInt32(record, MouseButtonStateOffset)
@@ -137,11 +138,12 @@ Friend NotInheritable Class ConsoleInputReader
 
         ' 左ボタンの押下状態が変化した場合は Down または Up を通知し、押下中にマウスが移動した場合は Drag を通知する。
         If pressed AndAlso Not leftDown Then
-            onMouse(MouseAction.Down, x, y)
+            Dim extend = (Marshal.ReadInt32(record, MouseControlStateOffset) And ShiftPressed) <> 0
+            onMouse(MouseAction.Down, x, y, extend)
         ElseIf pressed AndAlso (flags And MouseMoved) <> 0 Then
-            onMouse(MouseAction.Drag, x, y)
+            onMouse(MouseAction.Drag, x, y, False)
         ElseIf Not pressed AndAlso leftDown Then
-            onMouse(MouseAction.Up, x, y)
+            onMouse(MouseAction.Up, x, y, False)
         End If
         leftDown = pressed
     End Sub

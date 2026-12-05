@@ -6,13 +6,13 @@
 
 | 型 | 保持するデータと役割 |
 | --- | --- |
-| [Document](../ZoppaPromptEditor/Models/Document.vb) | 行のリスト、ファイルパス、文字コード、BOM、追加する改行形式、現在と保存時のリビジョンを管理する。 |
-| [LineChange と Edit](../ZoppaPromptEditor/Models/Document.vb#L667) | `LineChange` は開始行と変更前後の行配列を保持する。`Edit` は1回の操作に属する変更、前後のカーソル位置とリビジョン、履歴の結合可否をまとめる。 |
-| [LineSplitter と LineEncoder](../ZoppaPromptEditor/Models/Document.vb) | 読み込みでは未確定の行とチャンク末尾の CR を一時保持する。保存では変換用バッファとエンコーダを使い回す。 |
-| [EditorSearch](../ZoppaPromptEditor/Models/EditorSearch.vb) | 対象文書と検索パターンを保持する。表示付近の行配列をキーに、強調する表示セル範囲をキャッシュする。 |
-| [Utf8Pattern](../ZoppaPromptEditor/Models/Utf8Pattern.vb) | 検索語の UTF-8 バイト列と KMP の接頭辞表を構築し、行内の一致を半開区間のバイトオフセットで返す。 |
-| [Utf8Text と Checkpoints](../ZoppaPromptEditor/Models/Utf8Text.vb) | バイトオフセット、表示上の文字境界、表示セルを変換する。長い行のチェックポイントは、対応するバイト位置とセル位置の配列を保持する。 |
-| [FileEncodings](../ZoppaPromptEditor/Models/FileEncodings.vb) | 文字コード名、別名、コードページ番号を `Encoding` に解決する。BOM 付き UTF-8 を明示指定できる。 |
+| [Document](../../src/ZoppaPromptEditor/Models/Document.vb) | 行のリスト、ファイルパス、文字コード、BOM、追加する改行形式、現在と保存時のリビジョンを管理する。 |
+| [LineChange と Edit](../../src/ZoppaPromptEditor/Models/Document.vb#L667) | `LineChange` は開始行と変更前後の行配列を保持する。`Edit` は1回の操作に属する変更、前後のカーソル位置とリビジョン、履歴の結合可否をまとめる。 |
+| [LineSplitter と LineEncoder](../../src/ZoppaPromptEditor/Models/Document.vb) | 読み込みでは未確定の行とチャンク末尾の CR を一時保持する。保存では変換用バッファとエンコーダを使い回す。 |
+| [EditorSearch](../../src/ZoppaPromptEditor/Models/EditorSearch.vb) | 対象文書と検索パターンを保持する。表示付近の行配列をキーに、強調する表示セル範囲をキャッシュする。 |
+| [Utf8Pattern](../../src/ZoppaPromptEditor/Models/Utf8Pattern.vb) | 検索語の UTF-8 バイト列と KMP の接頭辞表を構築し、行内の一致を半開区間のバイトオフセットで返す。 |
+| [Utf8Text と Checkpoints](../../src/ZoppaPromptEditor/Models/Utf8Text.vb) | バイトオフセット、表示上の文字境界、表示セルを変換する。長い行のチェックポイントは、対応するバイト位置とセル位置の配列を保持する。 |
+| [FileEncodings](../../src/ZoppaPromptEditor/Models/FileEncodings.vb) | 文字コード名、別名、コードページ番号を `Encoding` に解決する。BOM 付き UTF-8 を明示指定できる。 |
 
 ## Document
 
@@ -29,7 +29,7 @@
 
 ### 位置と編集操作
 
-文書内の位置はゼロ始まりの行番号と、行内の UTF-8 バイトオフセットで指定します。たとえば `AあB` の文字境界は 0、1、4、5 バイト目です。編集は行末のオフセットも受け付け、UTF-8 の継続バイトを指す位置を拒否します。結合文字を含む表示上の文字境界への補正は、入力側が `Utf8Text` を使って行います。 [EditorInput.vb](../ZoppaPromptEditor/ViewModels/EditorInput.vb)
+文書内の位置はゼロ始まりの行番号と、行内の UTF-8 バイトオフセットで指定します。たとえば `AあB` の文字境界は 0、1、4、5 バイト目です。編集は行末のオフセットも受け付け、UTF-8 の継続バイトを指す位置を拒否します。結合文字を含む表示上の文字境界への補正は、入力側が `Utf8Text` を使って行います。 [EditorInput.vb](../../src/ZoppaPromptEditor/ViewModels/EditorInput.vb)
 
 | 操作 | 行データの更新 |
 | --- | --- |
@@ -51,7 +51,7 @@
 
 読み込みでは先頭最大4バイトを調べ、BOM があればそれに対応する文字コードを使います。明示した文字コードと BOM が食い違う場合はエラーになります。BOM がなく文字コードも未指定の場合は厳格な UTF-8 を使います。入力は 64 KiB 単位で読み、UTF-8 以外はストリームのデコーダを使って UTF-8 に変換します。`LineSplitter` は読み取り境界にある CR を保留し、次のバイトが LF なら一つの CRLF として扱います。
 
-保存では、現在の文字コードと BOM、または明示された保存先の文字コードとその BOM を使います。`LineEncoder` は本文と行末を順に書き出し、UTF-8 なら内部のバイト列をそのまま出力します。出力先と同じディレクトリの一時ファイルへの書き込みが完了した後、既存ファイルなら `File.Replace`、新規ファイルなら `File.Move` で反映します。成功後にパス、文字コード、BOM、保存済みリビジョンを更新します。 [Document.vb](../ZoppaPromptEditor/Models/Document.vb)
+保存では、現在の文字コードと BOM、または明示された保存先の文字コードとその BOM を使います。`LineEncoder` は本文と行末を順に書き出し、UTF-8 なら内部のバイト列をそのまま出力します。出力先と同じディレクトリの一時ファイルへの書き込みが完了した後、既存ファイルなら `File.Replace`、新規ファイルなら `File.Move` で反映します。成功後にパス、文字コード、BOM、保存済みリビジョンを更新します。 [Document.vb](../../src/ZoppaPromptEditor/Models/Document.vb)
 
 ## EditorSearch
 
@@ -68,7 +68,7 @@
 | `Find` | 文書全体の一致を数えつつ、カーソル位置以降の最初の一致を選ぶ。末尾まで候補がなければ文書内の最初の一致へ戻る。一致が0件なら移動先は `Nothing`。 |
 | `FindAdjacent` | 開始行では、順方向なら次の文字境界以降、逆方向なら現在のカーソルより前を探す。別の行では進行方向に応じて先頭または末尾の一致を選ぶ。文書端を越えたら反対側から再開し、開始行も調べ直す。 |
 
-`CursorAtMatch` は、結合文字などの途中に一致した場合もカーソルを置けるよう、一致開始位置を含む文字要素の先頭へ補正します。このため、一致件数はバイト範囲で数えますが、複数の一致が同じカーソル位置を指すことがあります。 [EditorSearch.vb](../ZoppaPromptEditor/Models/EditorSearch.vb)
+`CursorAtMatch` は、結合文字などの途中に一致した場合もカーソルを置けるよう、一致開始位置を含む文字要素の先頭へ補正します。このため、一致件数はバイト範囲で数えますが、複数の一致が同じカーソル位置を指すことがあります。 [EditorSearch.vb](../../src/ZoppaPromptEditor/Models/EditorSearch.vb)
 
 ### 強調範囲と先読み
 
@@ -76,11 +76,11 @@
 
 1. 描画側は `Prefetch` に表示行の範囲を渡します。対象を前後40行ずつ広げ、文書の範囲内に収めたうえで、UI スレッド上で対象行の配列を集めます。
 2. ロック内で対象外のキャッシュを除去し、未計算の行を選んで前の要求を取り消します。ワーカーは取得済みの行配列を使ってロックの外で計算し、結果を書き込む直前にロック内でキャンセルを再確認します。
-3. `HighlightCells` は先読み済みの結果があれば使い、未計算ならその場で計算します。行が編集されると新しい配列に差し替わるため、編集前の配列に対応する強調結果は新しい行に使われません。 [Editor.vb](../ZoppaPromptEditor/Views/Editor.vb)
+3. `HighlightCells` は先読み済みの結果があれば使い、未計算ならその場で計算します。行が編集されると新しい配列に差し替わるため、編集前の配列に対応する強調結果は新しい行に使われません。 [Editor.vb](../../src/ZoppaPromptEditor/Views/Editor.vb)
 
 ## FileEncodings
 
-`FileEncodings` は状態を持たない VB.NET モジュールです。`TryResolve` は明示された文字コード指定を受け取り、利用できる場合は `Encoding` を出力引数に設定して `True` を返します。未知の名前や未対応のコードページで `Encoding.GetEncoding` が例外を送出した場合は、出力引数を `Nothing` にして `False` を返します。 [FileEncodings.vb](../ZoppaPromptEditor/Models/FileEncodings.vb)
+`FileEncodings` は状態を持たない VB.NET モジュールです。`TryResolve` は明示された文字コード指定を受け取り、利用できる場合は `Encoding` を出力引数に設定して `True` を返します。未知の名前や未対応のコードページで `Encoding.GetEncoding` が例外を送出した場合は、出力引数を `Nothing` にして `False` を返します。 [FileEncodings.vb](../../src/ZoppaPromptEditor/Models/FileEncodings.vb)
 
 ### 指定値の解決順
 
@@ -98,13 +98,13 @@
 
 ### 起動・読み込み・保存との関係
 
-起動オプションと `:open` では、`EditorCommands.GetEncodingByName` が省略や `auto` を `Nothing` として返し、明示された名前だけを `TryResolve` に渡します。ファイルの先頭を読み、実際の BOM を確認するのは `Document.Open` です。 [EditorCommands.vb](../ZoppaPromptEditor/ViewModels/EditorCommands.vb)
+起動オプションと `:open` では、`EditorCommands.GetEncodingByName` が省略や `auto` を `Nothing` として返し、明示された名前だけを `TryResolve` に渡します。ファイルの先頭を読み、実際の BOM を確認するのは `Document.Open` です。 [EditorCommands.vb](../../src/ZoppaPromptEditor/ViewModels/EditorCommands.vb)
 
-`:save` で文字コードを明示した場合、`Document.Save` は解決したエンコーディングの `GetPreamble()` を使います。たとえば、BOM 付きの文書を `utf-8` で保存し直すと BOM は外れ、`utf-8-bom` で保存すると BOM が付きます。文字コードを省略して保存する場合は、文書が保持する文字コードと BOM を使います。 [Document.vb](../ZoppaPromptEditor/Models/Document.vb)
+`:save` で文字コードを明示した場合、`Document.Save` は解決したエンコーディングの `GetPreamble()` を使います。たとえば、BOM 付きの文書を `utf-8` で保存し直すと BOM は外れ、`utf-8-bom` で保存すると BOM が付きます。文字コードを省略して保存する場合は、文書が保持する文字コードと BOM を使います。 [Document.vb](../../src/ZoppaPromptEditor/Models/Document.vb)
 
 ## Utf8Pattern
 
-`Utf8Pattern` は検索語を厳格な UTF-8 の `Byte()` に変換し、KMP 法で照合するための接頭辞表 `prefixes` を作ります。一度作った検索語と表は複数行の走査で再利用します。 [Utf8Pattern.vb](../ZoppaPromptEditor/Models/Utf8Pattern.vb)
+`Utf8Pattern` は検索語を厳格な UTF-8 の `Byte()` に変換し、KMP 法で照合するための接頭辞表 `prefixes` を作ります。一度作った検索語と表は複数行の走査で再利用します。 [Utf8Pattern.vb](../../src/ZoppaPromptEditor/Models/Utf8Pattern.vb)
 
 ### 接頭辞表と照合の状態
 
@@ -126,7 +126,7 @@
 
 ## Utf8Text
 
-`Utf8Text` は UTF-8 のバイト位置と、カーソルが置ける文字境界や端末の表示セルを相互に変換する VB.NET モジュールです。`StrictUtf8` は BOM を出力せず、不正な UTF-8 や符号化できない入力を例外として扱います。 [Utf8Text.vb](../ZoppaPromptEditor/Models/Utf8Text.vb)
+`Utf8Text` は UTF-8 のバイト位置と、カーソルが置ける文字境界や端末の表示セルを相互に変換する VB.NET モジュールです。`StrictUtf8` は BOM を出力せず、不正な UTF-8 や符号化できない入力を例外として扱います。 [Utf8Text.vb](../../src/ZoppaPromptEditor/Models/Utf8Text.vb)
 
 ### 文字要素と座標変換
 
@@ -139,7 +139,7 @@
 | `CellAtOffset` | 指定バイト位置より前に始まる文字要素の幅を足したセル位置。 |
 | `OffsetAtCell` | 指定セルを占める文字要素の先頭バイト位置。行末以降なら行末のバイト位置。 |
 
-表示幅は `Display.CellWidth` が計算します。たとえば `AあB` の文字境界はバイト位置で 0、1、4、5 ですが、表示セルでは 0、1、3、4 です。`あ` が占めるセル1と2は、どちらから変換してもバイト位置1を返します。タブは次の4セル区切りまで進むため、同じタブでも行頭からの位置によって幅が変わります。 [Display.vb](../ZoppaPromptEditor/Views/Display.vb)
+表示幅は `Display.CellWidth` が計算します。たとえば `AあB` の文字境界はバイト位置で 0、1、4、5 ですが、表示セルでは 0、1、3、4 です。`あ` が占めるセル1と2は、どちらから変換してもバイト位置1を返します。タブは次の4セル区切りまで進むため、同じタブでも行頭からの位置によって幅が変わります。 [Display.vb](../../src/ZoppaPromptEditor/Views/Display.vb)
 
 ### チェックポイントと先読み
 

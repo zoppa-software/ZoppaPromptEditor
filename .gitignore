@@ -2,8 +2,9 @@
 # この .gitignore ファイルは Microsoft(R) Visual Studio によって自動的に作成されました。
 ################################################################################
 
-/ZoppaPromptEditor/bin
-/.vs
-/ZoppaPromptEditor/obj
-/ZoppaPromptEditor.Tests/bin
-/ZoppaPromptEditor.Tests/obj
+.vs/
+bin/
+obj/
+/installer/Debug/
+/installer/Release/
+/UpgradeLog*.htm

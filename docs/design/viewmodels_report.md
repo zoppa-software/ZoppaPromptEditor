@@ -6,9 +6,9 @@
 
 | 型 | 役割 |
 | --- | --- |
-| [EditorInput](../ZoppaPromptEditor/ViewModels/EditorInput.vb) | 入力を解釈し、編集、移動、選択、クリップボード、コマンド結果を反映する。 |
-| [EditorCommands と Result](../ZoppaPromptEditor/ViewModels/EditorCommands.vb) | コマンドと引数を解釈し、ファイル操作の結果や入力側で適用する指示を返す。 |
-| [EditorHelp](../ZoppaPromptEditor/ViewModels/EditorHelp.vb) | 操作説明を表示幅で折り返し、スクロール位置に応じた1ページを返す。 |
+| [EditorInput](../../src/ZoppaPromptEditor/ViewModels/EditorInput.vb) | 入力を解釈し、編集、移動、選択、クリップボード、コマンド結果を反映する。 |
+| [EditorCommands と Result](../../src/ZoppaPromptEditor/ViewModels/EditorCommands.vb) | コマンドと引数を解釈し、ファイル操作の結果や入力側で適用する指示を返す。 |
+| [EditorHelp](../../src/ZoppaPromptEditor/ViewModels/EditorHelp.vb) | 操作説明を表示幅で折り返し、スクロール位置に応じた1ページを返す。 |
 
 ## EditorInput
 
@@ -38,7 +38,7 @@
 
 ### コマンド結果の反映
 
-`Execute` は結果を受けてメッセージと終了状態を更新します。文書を開いた場合は先頭に移動し、以前の検索を解除します。検索語が空ならコマンド欄を再び開き、検索語があれば新しい `EditorSearch` で件数と移動先を求めます。一括置換は `ApplyEdit` で実行し、変更があれば最初の変更位置へ移動します。 [EditorInput.vb](../ZoppaPromptEditor/ViewModels/EditorInput.vb)
+`Execute` は結果を受けてメッセージと終了状態を更新します。文書を開いた場合は先頭に移動し、以前の検索を解除します。検索語が空ならコマンド欄を再び開き、検索語があれば新しい `EditorSearch` で件数と移動先を求めます。一括置換は `ApplyEdit` で実行し、変更があれば最初の変更位置へ移動します。 [EditorInput.vb](../../src/ZoppaPromptEditor/ViewModels/EditorInput.vb)
 
 ## EditorCommands
 
@@ -58,11 +58,11 @@
 - `:search` はコマンド名直後の区切り1文字より後を検索語として残します。`:replace` は引数を2つ読み取り、空白を含む値を二重引用符で囲めます。引用内で連続した2個の引用符は1文字として扱えます。検索語は空にできず、空の置換文字列は削除を意味します。
 - `:go` は1始まりの行番号を内部の行番号に変換します。`0` は文書先頭、`$` は最終行末です。範囲外の行番号には結果メッセージを返します。
 - `:open` は現在の文書に未保存の編集があれば切り替えを止めます。文字コードの省略や `auto` は `Nothing` として `Document.Open` に渡し、既存ファイルだけを対象にします。
-- `:save` と `:sq` は、保存先が省略されれば現在の文書パスを使います。単独の引数が文字コード名として解決できれば文字コード指定とし、引用符で始まる引数はファイル名として扱います。`:sq` が終了を指示するのは保存成功時です。`:q` は未保存の変更があると止まり、`:q!` は終了を指示します。 [EditorCommands.vb](../ZoppaPromptEditor/ViewModels/EditorCommands.vb)
+- `:save` と `:sq` は、保存先が省略されれば現在の文書パスを使います。単独の引数が文字コード名として解決できれば文字コード指定とし、引用符で始まる引数はファイル名として扱います。`:sq` が終了を指示するのは保存成功時です。`:q` は未保存の変更があると止まり、`:q!` は終了を指示します。 [EditorCommands.vb](../../src/ZoppaPromptEditor/ViewModels/EditorCommands.vb)
 
 ## EditorHelp
 
-`sourceLines` はローカライズ済みの操作説明を CRLF・LF・CR で分割して保持します。`GetPage(width, height)` のたびに `Display.Wrap` で現在の幅に折り返し、折り返し後の行数から `maxTopLine` を再計算します。ウィンドウサイズが変わって表示可能な範囲が変わったら `topLine` を収め、そこから最大 `height` 行を返します。`Scroll` は現在の上限内で表示位置を進めます。 [EditorHelp.vb](../ZoppaPromptEditor/ViewModels/EditorHelp.vb)
+`sourceLines` はローカライズ済みの操作説明を CRLF・LF・CR で分割して保持します。`GetPage(width, height)` のたびに `Display.Wrap` で現在の幅に折り返し、折り返し後の行数から `maxTopLine` を再計算します。ウィンドウサイズが変わって表示可能な範囲が変わったら `topLine` を収め、そこから最大 `height` 行を返します。`Scroll` は現在の上限内で表示位置を進めます。 [EditorHelp.vb](../../src/ZoppaPromptEditor/ViewModels/EditorHelp.vb)
 
 ## 入力から状態更新までの流れ
 

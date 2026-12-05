@@ -9,11 +9,11 @@ zpe (zoppa prompt editor) is a text editor for the Windows terminal. It supports
 Run these commands from the repository root in Windows Command Prompt. Building the VB.NET project requires the .NET SDK 8.0 or later and the .NET Framework 4.8 Developer Pack. Running the executable requires the .NET Framework 4.8 runtime.
 
 ```bat
-dotnet build ZoppaPromptEditor\ZoppaPromptEditor.vbproj -c Release
-ZoppaPromptEditor\bin\Release\net48\zpe.exe "notes.txt"
-ZoppaPromptEditor\bin\Release\net48\zpe.exe "C:\docs\work notes.txt"
-ZoppaPromptEditor\bin\Release\net48\zpe.exe --encode shift_jis "C:\docs\old notes.txt"
-ZoppaPromptEditor\bin\Release\net48\zpe.exe --help
+dotnet build src\ZoppaPromptEditor\ZoppaPromptEditor.vbproj -c Release
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe "notes.txt"
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe "C:\docs\work notes.txt"
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe --encode shift_jis "C:\docs\old notes.txt"
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe --help
 ```
 
 You can pass one path at startup. Relative paths are resolved from the current working directory. Put paths containing spaces in double quotes. Omit the path to edit an untitled document, or provide a new file name to create it on the first save.
@@ -22,17 +22,17 @@ Use `--encode` to specify an encoding. With no encoding option or with `--encode
 
 The editor stores text and line endings as UTF-8 byte arrays and converts visible rows to strings for display. Saving without an explicit encoding preserves the current encoding and BOM. Changing the encoding preserves existing line endings.
 
-The interface and help appear in Japanese on a Japanese Windows UI and fall back to English otherwise. Text is stored in the [Japanese resources](ZoppaPromptEditor/Resources/EditorStrings.ja.resx) and [English resources](ZoppaPromptEditor/Resources/EditorStrings.resx). When distributing a build, place `zpe.exe.config` beside `zpe.exe` and keep `zpe.resources.dll` in the `ja` subdirectory.
+The interface and help appear in Japanese on a Japanese Windows UI and fall back to English otherwise. Text is stored in the [Japanese resources](src/ZoppaPromptEditor/Resources/EditorStrings.ja.resx) and [English resources](src/ZoppaPromptEditor/Resources/EditorStrings.resx). When distributing a build, place `zpe.exe.config` beside `zpe.exe` and keep `zpe.resources.dll` in the `ja` subdirectory.
 
 ## Color settings
 
-Edit `appSettings` in `zpe.exe.config` using `#RRGGBB` values, then restart zpe. The build reads its initial settings from [App.config](ZoppaPromptEditor/App.config).
+Edit `appSettings` in `zpe.exe.config` using `#RRGGBB` values, then restart zpe. The build reads its initial settings from [App.config](src/ZoppaPromptEditor/App.config).
 
 | Setting | Affects | Default |
 | --- | --- | --- |
 | `LineNumberColor` | Line numbers displayed by `:no on` | `#FFF2A8` |
 | `EmptyLineMarkerColor` | The `~` markers below the end of the document | `#244A99` |
-| `HighlightBackgroundColor` | Selection and search highlights | `#C7EBC5` |
+| `HighlightBackgroundColor` | Search highlight background | `#C7EBC5` |
 | `CommandBackgroundColor` | Command and status bar background | `#404040` |
 
 Missing or invalid values use the defaults. Terminals without virtual terminal output use the standard 16 console colors.
@@ -77,16 +77,26 @@ Replacement is case-sensitive and processes non-overlapping matches. Quote argum
 
 ## Source and verification
 
-The [design document](design_doc.md) describes how the editor is organized and links to the detailed implementation reports (in Japanese).
+| Directory | Contents |
+| --- | --- |
+| [src/](src/) | VB.NET editor and localized resources |
+| [tests/](tests/) | xUnit tests |
+| [installer/](installer/) | Visual Studio setup project and MSI build script |
+| [docs/](docs/) | Design documentation |
+| [examples/](examples/) | [Sample text](examples/sample.txt) for trying the editor |
+
+To build the installer, open `ZoppaPromptEditor.slnx` in Visual Studio with the Microsoft Visual Studio Installer Projects extension and build the `Release` configuration. The build creates `installer/Release/SetupProject.msi` and `installer/Release/setup.exe`. These are build outputs suitable for attaching to a GitHub Release.
+
+The [design document](docs/design.md) describes how the editor is organized and links to the detailed implementation reports (in Japanese).
 
 `Program.vb` handles startup. `Editor.vb` coordinates console input and rendering. `EditorInput.vb` interprets keys and applies edits, `EditorCommands.vb` handles commands, and `EditorHelp.vb` manages help pages. `Document.vb` handles text and file I/O, `EditorSearch.vb` handles matching and highlights, and `Display.vb` calculates terminal cell widths.
 
 To check the editor manually, start it, type several lines including Japanese text, save with `:save`, and quit with `:q`. Reopen the file to verify its contents, then make another edit and confirm that `:q` keeps the editor open.
 
-The xUnit tests in `ZoppaPromptEditor.Tests/` cover keyboard input, editing, saving, and display width. Run them from the repository root:
+The xUnit tests in `tests/ZoppaPromptEditor.Tests/` cover keyboard input, editing, saving, and display width. Run them from the repository root:
 
 ```bat
-dotnet test ZoppaPromptEditor.Tests\ZoppaPromptEditor.Tests.vbproj -c Release
+dotnet test tests\ZoppaPromptEditor.Tests\ZoppaPromptEditor.Tests.vbproj -c Release
 ```
 
 ## License

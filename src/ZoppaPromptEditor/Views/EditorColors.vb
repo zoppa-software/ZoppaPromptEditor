@@ -16,7 +16,13 @@ Friend NotInheritable Class EditorColors
     ''' <summary>文書末尾より下に表示する行マーカーの前景色。</summary>
     Public ReadOnly Property EmptyLineMarker As (Rgb As Integer, Fallback As ConsoleColor)
 
-    ''' <summary>選択と検索結果に使う強調背景色。</summary>
+    ''' <summary>Microsoft Edit の内蔵パレットを基準にした選択背景色。</summary>
+    Public ReadOnly Property SelectionBackground As (Rgb As Integer, Fallback As ConsoleColor) = (&H779AE3, ConsoleColor.Gray)
+
+    ''' <summary>選択範囲の前景色。</summary>
+    Public ReadOnly Property SelectionForeground As (Rgb As Integer, Fallback As ConsoleColor) = (&H0, ConsoleColor.Black)
+
+    ''' <summary>検索結果に使う強調背景色。</summary>
     Public ReadOnly Property HighlightBackground As (Rgb As Integer, Fallback As ConsoleColor)
 
     ''' <summary>RGB の強調背景に合わせた前景色。</summary>

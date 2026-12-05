@@ -135,11 +135,13 @@ Friend NotInheritable Class EditorInput
     ''' <param name="targetRow">画面座標から変換済みの行番号。</param>
     ''' <param name="targetOffset">対象行内の UTF-8 バイトオフセット。</param>
     ''' <param name="begin">選択の開始操作なら True。</param>
-    Public Sub SelectTo(targetRow As Integer, targetOffset As Integer, begin As Boolean)
-        If begin Then
+    ''' <param name="extend">Shift＋クリックで現在の選択起点から範囲を広げる。</param>
+    Public Sub SelectTo(targetRow As Integer, targetOffset As Integer, begin As Boolean, Optional extend As Boolean = False)
+        If begin AndAlso Not extend Then
             MoveCursor((targetRow, targetOffset))
             selectionAnchor = Cursor
         Else
+            If extend AndAlso Not selectionAnchor.HasValue Then selectionAnchor = Cursor
             row = targetRow
             byteOffset = targetOffset
             preferredCell = Nothing

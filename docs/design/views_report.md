@@ -6,12 +6,12 @@
 
 | 型 | 役割 |
 | --- | --- |
-| [Editor](../ZoppaPromptEditor/Views/Editor.vb) | イベントループ、表示範囲、マウス選択、本文と最下行の組み立て。 |
-| [ConsoleInputReader と MouseAction](../ZoppaPromptEditor/Views/ConsoleInputReader.vb) | コンソールバッファを読み、キー押下・ホイール・左ボタン操作を通知する。 |
-| [ConsoleRenderer](../ZoppaPromptEditor/Views/ConsoleRenderer.vb) | 画面行を整形して前回と比較し、変更行とカーソルの位置を出力する。 |
-| [Display](../ZoppaPromptEditor/Views/Display.vb) | 文字列の表示幅、セル座標、切り出し、折り返しを計算する。 |
-| [EditorColors](../ZoppaPromptEditor/Views/EditorColors.vb) | 表示要素の RGB 色と標準コンソール色を設定から求める。 |
-| [WindowsConsoleMode](../ZoppaPromptEditor/Views/WindowsConsoleMode.vb) | コンソールの入出力モードを変更し、破棄時に復元する。 |
+| [Editor](../../src/ZoppaPromptEditor/Views/Editor.vb) | イベントループ、表示範囲、マウス選択、本文と最下行の組み立て。 |
+| [ConsoleInputReader と MouseAction](../../src/ZoppaPromptEditor/Views/ConsoleInputReader.vb) | コンソールバッファを読み、キー押下・ホイール・左ボタン操作を通知する。 |
+| [ConsoleRenderer](../../src/ZoppaPromptEditor/Views/ConsoleRenderer.vb) | 画面行を整形して前回と比較し、変更行とカーソルの位置を出力する。 |
+| [Display](../../src/ZoppaPromptEditor/Views/Display.vb) | 文字列の表示幅、セル座標、切り出し、折り返しを計算する。 |
+| [EditorColors](../../src/ZoppaPromptEditor/Views/EditorColors.vb) | 表示要素の RGB 色と標準コンソール色を設定から求める。 |
+| [WindowsConsoleMode](../../src/ZoppaPromptEditor/Views/WindowsConsoleMode.vb) | コンソールの入出力モードを変更し、破棄時に復元する。 |
 
 ## Editor
 
@@ -32,7 +32,7 @@
 
 ホイールは表示範囲を動かし、カーソルが外に出た場合にだけ表示内の最寄りの行へ移します。ヘルプを表示しているときはヘルプをスクロールし、コマンド入力中のホイールは無視します。
 
-`Draw` はカーソルを表示範囲に収め、検索の強調範囲と長い行のチェックポイントを先読みします。本文は表示行ごとに文字列へ変換し、行番号欄と別々に扱います。選択中は選択範囲が検索の強調より優先され、文書末尾より下の画面行は `~` で示します。最下行はコマンド入力または状態表示に使用します。ヘルプ表示中は `EditorHelp.GetPage` の結果とフッターを描画します。 [Editor.vb](../ZoppaPromptEditor/Views/Editor.vb)
+`Draw` はカーソルを表示範囲に収め、検索の強調範囲と長い行のチェックポイントを先読みします。本文は表示行ごとに文字列へ変換し、行番号欄と別々に扱います。選択中は選択範囲が検索の強調より優先され、文書末尾より下の画面行は `~` で示します。最下行はコマンド入力または状態表示に使用します。ヘルプ表示中は `EditorHelp.GetPage` の結果とフッターを描画します。 [Editor.vb](../../src/ZoppaPromptEditor/Views/Editor.vb)
 
 ## ConsoleInputReader
 
@@ -50,7 +50,7 @@
 2. `WriteRow` は行番号などの接頭部を除いた幅で本文を切り出し、強調範囲を表示セルで切り分けます。本文末尾は空白で埋めます。接頭部、配色、整形済み本文が前回と一致した行は出力を省きます。
 3. 仮想端末（VT）出力が有効な場合は RGB 色とカーソル移動の制御シーケンスをバッファに蓄積し、`EndFrame` でまとめて出力します。VT を利用できない場合は `Console.SetCursorPosition` と標準コンソール色を使って変更行を直接描画し、行の描画後に元の色を復元します。
 
-`Dispose` は出力モードを管理する `WindowsConsoleMode` を破棄します。 [ConsoleRenderer.vb](../ZoppaPromptEditor/Views/ConsoleRenderer.vb)
+`Dispose` は出力モードを管理する `WindowsConsoleMode` を破棄します。 [ConsoleRenderer.vb](../../src/ZoppaPromptEditor/Views/ConsoleRenderer.vb)
 
 ## Display
 
@@ -58,11 +58,11 @@
 
 - `Width` は表示セル数を返します。`IndexAtCell` はセルを占める文字要素の UTF-16 インデックスを返します。
 - `Slice` は表示セルの区間を切り出します。タブと表示範囲に一部だけ入る幅広文字は、見えている幅の空白にします。その他の制御文字は `?` に置き換えます。
-- `Wrap` は文字要素の境界で行を折り返します。ヘルプ表示が画面幅に応じた行を作るために使います。 [Display.vb](../ZoppaPromptEditor/Views/Display.vb)
+- `Wrap` は文字要素の境界で行を折り返します。ヘルプ表示が画面幅に応じた行を作るために使います。 [Display.vb](../../src/ZoppaPromptEditor/Views/Display.vb)
 
 ## EditorColors
 
-`Load` はアプリケーション設定を読み、行番号、文書末尾より下のマーカー、強調背景、コマンド欄背景の色を決めます。有効な `#RRGGBB` は RGB 色として保持します。独自色の標準コンソール色は、16色の固定パレットから RGB 成分の距離が最小の色を選びます。設定が欠けている、無効、または読み取れない場合は既定の色を使います。強調時の文字色は、RGB と標準色それぞれの背景の明るさから黒または白を選びます。 [EditorColors.vb](../ZoppaPromptEditor/Views/EditorColors.vb)
+`Load` はアプリケーション設定を読み、行番号、文書末尾より下のマーカー、強調背景、コマンド欄背景の色を決めます。有効な `#RRGGBB` は RGB 色として保持します。独自色の標準コンソール色は、16色の固定パレットから RGB 成分の距離が最小の色を選びます。設定が欠けている、無効、または読み取れない場合は既定の色を使います。強調時の文字色は、RGB と標準色それぞれの背景の明るさから黒または白を選びます。 [EditorColors.vb](../../src/ZoppaPromptEditor/Views/EditorColors.vb)
 
 ## WindowsConsoleMode
 

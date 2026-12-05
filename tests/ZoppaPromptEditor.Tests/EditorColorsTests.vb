@@ -37,5 +37,7 @@ Public Class EditorColorsTests
         Assert.Equal((&H80, ConsoleColor.DarkBlue), colors.HighlightBackground)
         Assert.Equal(ConsoleColor.White, colors.HighlightForeground)
         Assert.Equal(ConsoleColor.White, colors.HighlightFallbackForeground)
+        Assert.Equal((&H779AE3, ConsoleColor.Gray), colors.SelectionBackground)
+        Assert.Equal((&H0, ConsoleColor.Black), colors.SelectionForeground)
     End Sub
 End Class

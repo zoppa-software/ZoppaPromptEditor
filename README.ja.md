@@ -9,11 +9,11 @@ zpe（zoppa prompt editor）は Windows の端末で動作するテキストエ�
 Windows のコマンドプロンプトで、リポジトリのルートから実行します。VB.NET プロジェクトのビルドには .NET SDK 8.0 以降と .NET Framework 4.8 Developer Pack が必要です。ビルド済みの実行ファイルを起動するには .NET Framework 4.8 ランタイムが必要です。
 
 ```bat
-dotnet build ZoppaPromptEditor\ZoppaPromptEditor.vbproj -c Release
-ZoppaPromptEditor\bin\Release\net48\zpe.exe "notes.txt"
-ZoppaPromptEditor\bin\Release\net48\zpe.exe "C:\docs\作業 メモ.txt"
-ZoppaPromptEditor\bin\Release\net48\zpe.exe --encode shift_jis "C:\docs\古い メモ.txt"
-ZoppaPromptEditor\bin\Release\net48\zpe.exe --help
+dotnet build src\ZoppaPromptEditor\ZoppaPromptEditor.vbproj -c Release
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe "notes.txt"
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe "C:\docs\作業 メモ.txt"
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe --encode shift_jis "C:\docs\古い メモ.txt"
+src\ZoppaPromptEditor\bin\Release\net48\zpe.exe --help
 ```
 
 起動引数にファイルパスを1つ指定すると、そのファイルを開いて編集を始めます。相対パスはコマンドプロンプトの現在のディレクトリを基準に解決します。空白を含むパスは二重引用符で囲みます。
@@ -22,17 +22,17 @@ ZoppaPromptEditor\bin\Release\net48\zpe.exe --help
 
 文書の本文と改行は内部で UTF-8 のバイト配列として保持し、表示する行を描画時に文字列へ変換します。通常の保存では現在の文字コードと BOM を維持します。文字コードを変更しても、既存の改行コードは保持します。
 
-画面表示やヘルプは Windows の表示言語に従い、日本語環境では日本語、それ以外の環境では英語で表示します。翻訳は [日本語リソース](ZoppaPromptEditor/Resources/EditorStrings.ja.resx) と [英語リソース](ZoppaPromptEditor/Resources/EditorStrings.resx) にあります。ビルド済みの実行ファイルを配布する際は、`zpe.exe.config` を実行ファイルの隣に置き、`ja\zpe.resources.dll` は `ja` サブフォルダーに配置してください。
+画面表示やヘルプは Windows の表示言語に従い、日本語環境では日本語、それ以外の環境では英語で表示します。翻訳は [日本語リソース](src/ZoppaPromptEditor/Resources/EditorStrings.ja.resx) と [英語リソース](src/ZoppaPromptEditor/Resources/EditorStrings.resx) にあります。ビルド済みの実行ファイルを配布する際は、`zpe.exe.config` を実行ファイルの隣に置き、`ja\zpe.resources.dll` は `ja` サブフォルダーに配置してください。
 
 ## 配色の設定
 
-`zpe.exe` と同じフォルダーにある `zpe.exe.config` の `appSettings` に色を `#RRGGBB` で指定し、zpe を起動し直します。ビルド時の設定元は [App.config](ZoppaPromptEditor/App.config) です。
+`zpe.exe` と同じフォルダーにある `zpe.exe.config` の `appSettings` に色を `#RRGGBB` で指定し、zpe を起動し直します。ビルド時の設定元は [App.config](src/ZoppaPromptEditor/App.config) です。
 
 | 設定キー | 対象 | 既定値 |
 | --- | --- | --- |
 | `LineNumberColor` | `:no on` で表示する行番号 | `#FFF2A8`（淡い黄色） |
 | `EmptyLineMarkerColor` | 文書末尾より下の `~` | `#244A99`（濃い青） |
-| `HighlightBackgroundColor` | 選択範囲と検索一致箇所の背景 | `#C7EBC5`（淡い緑） |
+| `HighlightBackgroundColor` | 検索一致箇所の背景 | `#C7EBC5`（淡い緑） |
 | `CommandBackgroundColor` | コマンド欄と状態欄の背景 | `#404040`（濃いグレー） |
 
 値が空または無効な場合は既定色を使います。仮想端末出力を使えない場合は、コンソールの16色で表示します。
@@ -83,16 +83,26 @@ F3 または Ctrl+N で次の一致箇所、Shift+F3 または Ctrl+P で前の�
 
 ## ソースと動作確認
 
-実装の構成と詳細レポートは [設計書](design_doc.md) を参照してください。
+| フォルダー | 内容 |
+| --- | --- |
+| [src/](src/) | VB.NET のエディタ本体と翻訳リソース |
+| [tests/](tests/) | xUnit のテスト |
+| [installer/](installer/) | Visual Studio のセットアッププロジェクトと MSI 用スクリプト |
+| [docs/](docs/) | 設計資料 |
+| [examples/](examples/) | 動作確認用の[サンプルテキスト](examples/sample.txt) |
+
+インストーラーを作成するには、Microsoft Visual Studio Installer Projects 拡張機能を入れた Visual Studio で `ZoppaPromptEditor.slnx` を開き、`Release` 構成をビルドします。生成される `installer/Release/SetupProject.msi` と `installer/Release/setup.exe` は GitHub Releases の添付ファイルとして配布できます。
+
+実装の構成と詳細レポートは [設計書](docs/design.md) を参照してください。
 
 `EditorSearch.vb` は検索と一致範囲の計算を担当します。
 
 `Program.vb` が起動処理、`Editor.vb` がコンソールでのキー取得と画面描画、`EditorInput.vb` がキーの解釈と編集操作、`EditorCommands.vb` がコマンド実行、`EditorHelp.vb` がヘルプの表示範囲を担当します。`Document.vb` は文書編集とファイル入出力、`Display.vb` は端末上の文字幅を扱います。動作確認では、上記コマンドで起動し、日本語を含む複数行を入力して `:save` で保存し、`:q` で終了します。同じファイルを開き直して内容を確認し、さらに編集した状態で `:q` が終了を止めることを確認してください。
 
-VB.NET と xUnit を使った自動テストは `ZoppaPromptEditor.Tests/` にあります。キー操作、文書編集、ファイル保存、表示幅を確認するには、リポジトリのルートから次を実行します。
+VB.NET と xUnit を使った自動テストは `tests/ZoppaPromptEditor.Tests/` にあります。キー操作、文書編集、ファイル保存、表示幅を確認するには、リポジトリのルートから次を実行します。
 
 ```bat
-dotnet test ZoppaPromptEditor.Tests\ZoppaPromptEditor.Tests.vbproj -c Release
+dotnet test tests\ZoppaPromptEditor.Tests\ZoppaPromptEditor.Tests.vbproj -c Release
 ```
 
 ## ライセンス

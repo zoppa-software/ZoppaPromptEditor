@@ -19,6 +19,7 @@ Friend NotInheritable Class Editor
 
     ''' <summary>本文の先頭に表示するゼロ始まりの文書行番号。</summary>
     Private topRow As Integer
+    Private followingCursor As Boolean = True
 
     ''' <summary>本文の左端に表示する行内セル位置。</summary>
     Private leftCell As Integer
@@ -75,9 +76,16 @@ Friend NotInheritable Class Editor
 
                 ' サイズ変更やタイマーでも待機を抜けるため、入力があるときだけ読み取る。
                 If input.HasPendingInput() Then
-                    input.Drain(Sub(key) keyboard.Handle(key, Console.WindowHeight - 1),
+                    Dim displayedTopRow = topRow
+                    input.Drain(Sub(key)
+                                    ' Shift など修飾キーだけの入力ではホイールで動かした表示を戻さない。
+                                    If key.KeyChar <> ChrW(0) OrElse [Enum].IsDefined(GetType(ConsoleKey), key.Key) Then
+                                        followingCursor = True
+                                    End If
+                                    keyboard.Handle(key, Console.WindowHeight - 1)
+                                End Sub,
                                 Sub(lines) ScrollView(lines, Console.WindowHeight - 1),
-                                Sub(action, x, y) MouseSelect(action, x, y, ReadWindow()))
+                                Sub(action, x, y, extend) MouseSelect(action, x, y, view, displayedTopRow, extend))
                 End If
                 If AutoScrollDue() Then AutoScrollDrag()
             End While
@@ -89,8 +97,11 @@ Friend NotInheritable Class Editor
     ''' <param name="screenX">コンソールバッファ上の列。</param>
     ''' <param name="screenY">コンソールバッファ上の行。</param>
     ''' <param name="view">現在のウィンドウの原点と寸法。</param>
+    ''' <param name="displayedTopRow">描画済みの本文の先頭行。</param>
+    ''' <param name="extend">Shift キーが押された状態でのクリック。</param>
     Private Sub MouseSelect(action As ConsoleInputReader.MouseAction, screenX As Integer, screenY As Integer,
-                            view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer))
+                            view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer),
+                            displayedTopRow As Integer, extend As Boolean)
         ' ヘルプ表示中とコマンド入力中は本文のマウス選択を受け付けない。
         If keyboard.ActiveHelp IsNot Nothing OrElse keyboard.CommandText IsNot Nothing Then
             StopDrag()
@@ -104,7 +115,7 @@ Friend NotInheritable Class Editor
                 dragScreenY = screenY
                 dragging = screenY - view.Top >= 0 AndAlso screenY - view.Top < view.Height - 1
                 If dragging Then
-                    SelectDragPoint(view, begin:=True)
+                    SelectDragPoint(view, displayedTopRow, begin:=True, extend:=extend)
                 Else
                     StopDrag()
                 End If
@@ -114,7 +125,7 @@ Friend NotInheritable Class Editor
                 If Not dragging Then Return
                 dragScreenX = screenX
                 dragScreenY = screenY
-                SelectDragPoint(view, begin:=False)
+                SelectDragPoint(view, displayedTopRow, begin:=False)
             Case Else
                 StopDrag()
         End Select
@@ -122,8 +133,11 @@ Friend NotInheritable Class Editor
 
     ''' <summary>ドラッグ中の画面座標を文書の行と桁に変換して選択する。本文の外にある間は、その方向を自動スクロールの向きとして記録する。</summary>
     ''' <param name="view">現在のウィンドウの原点と寸法。</param>
+    ''' <param name="firstRow">座標変換に使う本文の先頭行。</param>
     ''' <param name="begin">選択範囲の開始操作なら True。</param>
-    Private Sub SelectDragPoint(view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer), begin As Boolean)
+    ''' <param name="extend">Shift＋クリックで選択を広げる場合は True。</param>
+    Private Sub SelectDragPoint(view As (Left As Integer, Top As Integer, Width As Integer, Height As Integer),
+                                firstRow As Integer, begin As Boolean, Optional extend As Boolean = False)
         Dim bodyHeight = view.Height - 1
         If bodyHeight < 1 Then
             StopDrag()
@@ -143,10 +157,11 @@ Friend NotInheritable Class Editor
         ' 本文の上下では表示範囲の端の行を使う。行番号欄を除いた列を UTF-8 バイト位置へ変換する。
         Dim document = keyboard.ActiveDocument
         Dim screenRow = Math.Min(Math.Max(localY, 0), bodyHeight - 1)
-        Dim documentRow = Math.Min(topRow + screenRow, document.Count - 1)
+        Dim documentRow = Math.Min(firstRow + screenRow, document.Count - 1)
         Dim cell = leftCell + Math.Max(0, localX - gutterWidth)
         Dim offset = Utf8Text.OffsetAtCell(document(documentRow), cell)
-        keyboard.SelectTo(documentRow, offset, begin)
+        keyboard.SelectTo(documentRow, offset, begin, extend)
+        followingCursor = True
     End Sub
 
     ''' <summary>ドラッグ中の自動スクロールを実行する時刻に達したかどうかを返す。</summary>
@@ -159,7 +174,7 @@ Friend NotInheritable Class Editor
         lastAutoScroll = clock.ElapsedMilliseconds
         Dim view = ReadWindow()
         ScrollView(autoScrollStep, view.Height - 1)
-        SelectDragPoint(view, begin:=False)
+        SelectDragPoint(view, topRow, begin:=False)
     End Sub
 
     ''' <summary>ドラッグによる選択と自動スクロールを終了する。</summary>
@@ -168,7 +183,7 @@ Friend NotInheritable Class Editor
         autoScrollStep = 0
     End Sub
 
-    ''' <summary>ホイールで表示位置を動かす。カーソルが画面外に出た場合だけ、画面内の最も近い行へ寄せる。</summary>
+    ''' <summary>ホイールで表示位置を動かす。カーソルと選択範囲は文書上の位置を保つ。</summary>
     ''' <param name="lines">移動する行数。負の値は上方向。</param>
     ''' <param name="bodyHeight">本文を表示できる行数。</param>
     Private Sub ScrollView(lines As Integer, bodyHeight As Integer)
@@ -184,12 +199,7 @@ Friend NotInheritable Class Editor
         Dim maxTop = Math.Max(0, lastRow - visibleHeight + 1)
         topRow = Math.Min(maxTop, Math.Max(0, topRow + lines))
 
-        ' カーソルが画面外に出た場合だけ、画面内の最も近い行へ寄せる。
-        Dim visibleLast = Math.Min(lastRow, topRow + visibleHeight - 1)
-        Dim row = keyboard.Cursor.Row
-        If row < topRow OrElse row > visibleLast Then
-            keyboard.MoveToRow(Math.Min(Math.Max(row, topRow), visibleLast))
-        End If
+        followingCursor = False
     End Sub
 
     ''' <summary>コンソールバッファ内のウィンドウ原点と、現在のウィンドウの寸法を取得する。</summary>
@@ -241,7 +251,11 @@ Friend NotInheritable Class Editor
 
         ' カーソルの行が本文の表示範囲に入るよう、表示開始行を調整する。
         Dim textWidth = width - gutterWidth
-        topRow = Math.Min(row, Math.Max(topRow, row - Math.Max(1, bodyHeight) + 1))
+        If followingCursor Then
+            topRow = Math.Min(row, Math.Max(topRow, row - Math.Max(1, bodyHeight) + 1))
+        Else
+            topRow = Math.Min(topRow, Math.Max(0, document.Count - Math.Max(1, bodyHeight)))
+        End If
 
         ' 表示行周辺の検索強調範囲と、長い行の文字境界を先読みする。
         Dim highlights = keyboard.SearchHighlights
@@ -250,7 +264,10 @@ Friend NotInheritable Class Editor
 
         ' カーソルが見えるよう横スクロール位置を調整する。検索中でカーソルが本文内なら、その右に最大2セル分の表示幅を確保する。
         Dim matchSpace = If(highlights IsNot Nothing AndAlso cursor.ByteOffset < document(row).Count, Math.Min(2, textWidth), 0)
-        leftCell = Math.Min(cursorCell, Math.Max(leftCell, cursorCell - textWidth + matchSpace))
+        If followingCursor Then leftCell = Math.Min(cursorCell, Math.Max(leftCell, cursorCell - textWidth + matchSpace))
+        Dim cursorColumn = gutterWidth + cursorCell - leftCell
+        Dim cursorVisible = row >= topRow AndAlso row - topRow < bodyHeight AndAlso
+            cursorColumn >= gutterWidth AndAlso cursorColumn <= width
 
         Dim selection = keyboard.SelectedRange
         For screenRow = 0 To bodyHeight - 1
@@ -267,7 +284,7 @@ Friend NotInheritable Class Editor
                             highlights?.HighlightCells(documentRow))
             Dim prefix = If(gutterWidth = 0, "", (documentRow + 1).ToString(CultureInfo.InvariantCulture).PadLeft(gutterWidth - 1) & " ")
             renderer.WriteRow(document.GetDisplayText(documentRow), screenRow, leftCell, ranges, prefix,
-                              colors.LineNumber)
+                              colors.LineNumber, selected:=selection.HasValue)
         Next
 
         ' コマンド入力中は最下行にプロンプトを表示し、入力末尾が見える位置まで横スクロールする。
@@ -292,7 +309,8 @@ Friend NotInheritable Class Editor
         Dim label = Display.Slice(status, 0, statusWidth, visible)
         renderer.WriteRow(If(keyboard.StatusMessage, label & New String(" "c, statusWidth - visible) & location), bodyHeight, 0,
                           background:=colors.CommandBackground)
-        renderer.EndFrame(If(bodyHeight > 0, gutterWidth + cursorCell - leftCell, 0), If(bodyHeight > 0, row - topRow, 0))
+        renderer.EndFrame(If(cursorVisible, cursorColumn, 0),
+                          If(cursorVisible, row - topRow, bodyHeight), cursorVisible)
     End Sub
 
     ''' <summary>

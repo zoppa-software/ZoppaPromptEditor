@@ -773,6 +773,23 @@ Public Class EditorInputTests
     End Sub
 
     <Fact>
+    Public Sub ShiftClickExtendsFromTheCursorAndKeepsTheOriginalAnchor()
+        Dim buffer = Document.Open(Nothing)
+        buffer.Insert(0, 0, "日本")
+        buffer.Split(0, 6)
+        buffer.Insert(1, 0, "漢字")
+        Dim keyboard As New EditorInput(buffer)
+        keyboard.Handle(Key(ConsoleKey.RightArrow), 5)
+
+        keyboard.SelectTo(1, 6, begin:=True, extend:=True)
+        Assert.Equal((0, 3, 1, 6), keyboard.SelectedRange.Value)
+
+        keyboard.SelectTo(0, 0, begin:=True, extend:=True)
+        Assert.Equal((0, 0, 0, 3), keyboard.SelectedRange.Value)
+        Assert.Equal((0, 0), keyboard.Cursor)
+    End Sub
+
+    <Fact>
     Public Sub ScrollHelpMovesOnlyTheHelpPage()
         Dim buffer = Document.Open(Nothing)
         Dim keyboard As New EditorInput(buffer)

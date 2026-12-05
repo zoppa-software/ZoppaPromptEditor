@@ -11,6 +11,8 @@
     <NeutralLanguage>en</NeutralLanguage>
     <OptionStrict>On</OptionStrict>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+    <PublishSingleFile>true</PublishSingleFile>
+	<PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
     <!-- The SDK's satellite assembly compiler needs an explicit framework reference for VB. -->

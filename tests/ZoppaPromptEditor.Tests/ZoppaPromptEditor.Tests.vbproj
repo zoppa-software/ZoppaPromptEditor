@@ -11,6 +11,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\ZoppaPromptEditor\ZoppaPromptEditor.vbproj" />
+    <ProjectReference Include="..\..\src\ZoppaPromptEditor\ZoppaPromptEditor.vbproj" />
   </ItemGroup>
 </Project>
